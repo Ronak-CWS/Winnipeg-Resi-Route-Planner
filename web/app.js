@@ -31,7 +31,7 @@ window.partitionApp={mapInstances:1,basemapInstances:0,activeJob:false,ready:fal
 function dayName(day=current?.day||inputDay){return day?day.charAt(0).toUpperCase()+day.slice(1).toLowerCase():'';}
 function setDayLabels(){
   const name=dayName(),scope=name?name+' ':'',upper=(current?.day||inputDay||'').toUpperCase();
-  document.title=name?`${name} · Service Area Studio`:'Service Area Studio';
+  document.title=name?`${name} · Collective Waste Routing Application`:'Collective Waste Routing Application';
   $('workspace-day').textContent=name||'Day from your file';
   $('workspace-eyebrow').textContent=(upper?upper+' / ':'')+'SERVICE AREA PLANNING';
   $('stat-addresses-label').textContent=(upper||'SERVICE')+' ADDRESSES';
