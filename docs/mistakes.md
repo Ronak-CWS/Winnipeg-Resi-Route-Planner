@@ -1,6 +1,130 @@
 # Winnipeg QA and mistake log
 
+## 2026-11-18 - General boundary completion and tiny enclosed sites
+
+Engine 4.8 evaluates a bounded continuation from an actual mapped road junction
+to an existing mapped water boundary. It requires corroborating parallel parcel
+edges on both sides of the gap, no property-interior crossing, and the complete
+site, street/alley, parcel and connected-population checks. Candidate generation
+has a 300 m search limit and never adds a road to the access network. A continuation
+retains its unsupported-length penalty and an explicit planning-access warning.
+Street names, section IDs and desired example counts are not algorithm branches.
+
+The earlier Matheson East candidate stopped at Scotia and did not form two
+polygons, so it never received a split score. Continuing it also met an
+over-broad ordinary-frontage-group gate at the legitimate road intersection.
+That gate now consults the actual boundary continuity assessment, accepting only
+the affected road segments at a real road-following intersection. Coordinate,
+site and parcel protections and genuine street/alley cuts are unchanged.
+
+The general search generates Matheson and Polson alternatives from the same
+geometry rules. Focused scores are 18.936079 for Matheson (1,071/964), 26.173310
+for Polson (1,541/494), and 23.612593 unsplit. Lower is better; these are planning
+costs, not travel times or a score out of 100. No weights were adjusted to force
+Matheson to win. Its approximately 220 m inferred continuation contributes to
+the ordinary unsupported-boundary costs and does not prove legal truck access.
+
+The operator clarified that meaningful railway-separated communities remain
+distinct, but fewer than ten surrounded service addresses should not become
+their own tiny planning area. Whole pockets now join a larger contiguous owner
+sharing at least 80% of their actual perimeter. Water/highway barriers remain
+protected. Recorded railway exceptions cover fewer than ten addresses in total;
+the remaining community must still pass the rail test. Literal rail separation
+and the permitted planning exception are reported separately and truthfully.
+
+All 270 Python regressions pass; the JavaScript map checks also pass without
+network calls. Independent checks use the actual saved geometry and original
+source fields, inventory all changed neighbours, and check serviced parcels,
+coverage, overlap and major dividers. Chrome inspection covers 12 saved
+comparison views, including parcel-gap detail, using local vectors only.
+
+- Wednesday: 22,202 source IDs; 43 areas; 0 errors; 4 above 1,100; 3 enclosed-site unions; 3 changed comparison groups. Complete run 1196.8 s; optional search complete: True. Cache `5f4d9e246fe19dd141712b52891fb83b284198c8e396f8a19ca94d96b33fd5ff`.
+- Thursday: 19,316 source IDs; 30 areas; 0 errors; 4 above 1,100; 2 enclosed-site unions; 3 changed comparison groups. Complete run 693.2 s; optional search complete: True. Cache `d50b6c458c9360587d4a9f7cb666bb5b85243ef5d46df06e8cd327abea220479`.
+  Selected completion: Matheson Ave E / mapped natural edge, counts [1071, 964], score 23.612593 → 18.936079.
+
+The six Wednesday/Thursday exports missing after the interrupted session are
+restored with the checked results. All 22 other delivery-root files retain their
+baseline hashes. The app at http://127.0.0.1:8765 serves the saved replacement and
+preserves the active weekday. Original 4.7 results, screenshots, source backups,
+code hashes and publication receipts remain in the existing delivery audit:
+`outputs/2026-11-04_monday_map/audit/partition_app/enclosure_2026-11-17/`.
+
+Local B08 is complete after saved-result and visual verification. B07 remains
+open for other unresolved oversized areas and boundary/access examples. The
+earlier statement that the finite road alone cannot split THU-004 remains true;
+the new, explicitly inferred continuation is a different checked candidate.
+No workbook upload, truck solve or live basemap request was performed.
+
+
+## DONE B08 - Tiny enclosed railway sites retained as separate planning areas
+
+User clarification 2026-11-17: railway and limited-access boundaries should
+divide meaningful community populations, but should not strand fewer than ten
+addresses in their own surrounded planning area. Restore the general enclosure
+repair with the strict under-ten threshold; the interrupted under-100 exception
+was broader than this clarification. Require one larger contiguous surrounding
+owner along at least 80% of the actual perimeter. Preserve whole polygons and
+all AddressIds. Retain water/highway and genuine property/frontage protections.
+Record each railway exception and preserve unverified truck-access warnings;
+never report literal railway separation as preserved when an exception crosses it.
+
+Current examples are THU-025/006, THU-024/020, WED-037/004, WED-038/008 and
+WED-039/022. IDs identify evidence only. Baseline engine 4.7 caches and the
+pre-recovery source snapshot are preserved in the existing enclosure audit.
+DONE requires regression checks, independent saved-result checks and visual QA.
+
+Additional B07 user QA on 2026-11-17: evaluate the drawn Matheson East extension
+in current THU-004 and improve the general candidate/scoring rules, with no
+example-specific implementation. The screenshot is preserved as
+`enclosure_2026-11-17/matheson_user_proposal_2026-11-17.png`. A diagnostic
+continuation gives 1,071/964 addresses, score 18.936079 versus 23.612593 unsplit
+(lower is better). It cuts no serviced parcel and creates no measured street/
+alley violation or new disconnected address group. The finite mapped road alone
+does not divide the parent; the extended proposal also hits an ordinary-frontage
+group at a valid Scotia intersection. The approximately 220 m continuation has
+unverified mapped support and is not yet an accepted/generated saved split.
+
 ## OPEN B07 - Count merges and boundary scoring ignore useful road access
+
+Additional user QA 2026-11-18: why does the current WED-010 / WED-030 /
+WED-016 arrangement use Novara Drive while crossing Leila Avenue? Interpret
+the user's `0101` as WED-010 from the named streets and adjoining areas.
+The current 4.8 owners contain 1,350 / 432 / 1,005 addresses respectively.
+No Novara/Leila-specific production-code branch was found. The saved evidence
+nevertheless does not establish that this is the best complete arrangement.
+
+The range search first selects the complete Templeton / Novara / Amber Trail /
+Strasbourg / Mandalay chain inside a 3,357-address parent: 1,920 / 1,437,
+cost 47.441907. The valid Leila / Mandalay alternative produces 2,545 / 812,
+cost 65.031803. These are immediate split comparisons; the search does not
+compare every resulting complete multi-area arrangement before choosing.
+
+For the later 1,437-address parent (current WED-016 plus WED-030), Leila
+produces 812 / 625 with cost 18.024388, versus 1,005 / 432 at 5.673448 for
+the selected connected park/road-space path. Both logged candidates have zero
+street/alley continuity penalties. Leila's count component is actually lower:
+0.802925 versus 0.9704. Its loss comes from full seam physical cost 10.028353
+versus 4.601051 and population-enclosure cost 7.193111 versus 0.101997.
+The enclosure heuristic counts 81 other addresses inside the 812-address
+child's convex hull and 125 inside the 625-address child's hull. A hull is
+not proof of an actual wrapping service strip or an access violation; visually
+check this penalty when comparing coordinated alternatives.
+
+Cached local Leila source segments carry 50 km/h where a speed is present;
+one local segment has no speed. Novara is mapped residential with unknown
+speed. Leila is inventoried as a supported municipal corridor; do not infer
+that it is absent from the candidate set, or apply speeds from its eastern
+segments to this western location. Keep the distinction between a mandatory
+major divider and a valid, stronger optional road boundary explicit.
+
+Reproduced the 812 / 625 membership and its enclosure score from native saved
+geometry, and recalculated all four recorded comparison totals. Preserved
+the exact decision entries, mapped tags, current-result hash and diagnostic
+script in `audit/partition_app/novara_leila_2026-11-18/` within the existing
+delivery. This is diagnosis only: no new boundary result is published. Keep
+this example OPEN pending a complete affected-area comparison, protection/
+access checks and visual review; do not describe the local scores as proof
+that Novara is physically stronger or globally preferable to Leila.
 
 User QA 2026-11-16, Wednesday 4.6 result `7899007b2c8f6638593e9b22f0b307abfafc5c242396fca196067fec46f388e5`
 and Thursday 4.6 result `42ca46633dfc5cc58ef662789855f40d388fbcea4f35ff7e36325027399fe977`.
@@ -150,6 +274,31 @@ site populations also remain review items. Thursday's 41/22-address access
 remnants are explicitly warned. See the per-example outcomes in
 [partition-access-validation.md](partition-access-validation.md) and local
 `case_review.json`; REVIEWED_OPEN means inspected, not corrected or approved.
+
+Follow-up user QA 2026-11-17 uses the current Thursday IDs, not the earlier
+numbering: why not merge THU-025/006 and THU-024/020, and why is THU-004 unsplit?
+Read-only checks of the native final balancing checkpoint preserve the evidence
+in `thursday_native_merge_diagnostic_2026-11-17.json` in the same audit folder.
+THU-025 has two addresses and THU-006 has 803. Park/recreation and railway-land
+footprints trigger the small-pocket veto. The mapped local network connects
+90 Sinclair to 006, but does not connect 581 McPhillips within the combined
+footprint; this is not a count-limit rejection or proof of impossible access.
+THU-024 is 1057 Logan, one address inside THU-020's mapped enclosure. The combined
+count is 688 and a mapped road connection exists. However, the real finite rail
+lines divide the combined footprint into a bank with that one service address
+and a bank with 020's 687 addresses. The rail-first merge policy rejects it;
+do not describe this as missing road access. Separate planning areas do not
+require separate trucks. The native checkpoint is decisive: diagnostic points
+from the older review context are centimetre-rounded and cannot be used as
+exact keys in the raw-coordinate access lookup.
+Current THU-004 is the former THU-005, with 2,035 addresses. The focused saved
+comparison tested 403 split candidates: 242 gave no useful serviced division,
+51 created tiny children, two divided protected groups, and 108 scored worse
+than leaving the parent whole. Direct Matheson East/Rupertsland candidates did
+not produce a usable division; the 1,577/458 wrapping option also lost on score.
+This does not prove that a good division is impossible. The unresolved split
+and the two pocket questions remain visible; no algorithm or saved result was
+changed by this investigation.
 
 ## DONE B06 - Clear internal park corridor omitted from an oversized Wednesday area
 

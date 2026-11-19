@@ -24,7 +24,7 @@ from .geography import FORWARD, canonical, divider_line, polygon_parts, unprojec
 from .preferences import address_preferences
 from .balancing import rebalance, linear_separator, hard_separator, footprint_between
 
-ENGINE_VERSION = "winnipeg-geography-4.7"
+ENGINE_VERSION = "winnipeg-geography-4.8"
 COLOURS = ["#2563eb", "#0d9488", "#e08832", "#9b5de5", "#cf4d77", "#568438", "#1484a6", "#a76a40", "#5a65ab", "#ad7d13", "#247b64", "#b55440"]
 
 
@@ -830,6 +830,13 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
             'natural_parent_ids':sorted(r['parents']),'chosen_boundary_ids':r['boundaries'],
             'last_resort_boundary_review':r.get('last_resort',False),
             'continuity_street_boundary':r.get('continuity_corridor'),
+            'boundary_completions':[completion for entry in ledger
+                if entry.get('chosen_for_split') and entry.get('boundary_completions')
+                and set(entry['source_ids']).intersection(r['boundaries'])
+                and refinement_evidence[entry['id']]['geometry'].intersection(r['geometry'].boundary.buffer(.03)).length>20
+                for completion in entry['boundary_completions']],
+            'surrounded_pockets':[dict(pocket,address_ids=[rows[i]['id'] for i in pocket['members']])
+                                  for pocket in r.get('surrounded_pockets',[])],
             'boundary_quality':r.get('boundary_quality')} for k,r in enumerate(planned)}
         root_points={k:[points[i] for i in sorted(r['members'])] for k,r in enumerate(planned)}
         atomic=DisjointSet(len(rows))
@@ -893,6 +900,16 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
             findings.append({"code": "NARROW_CONNECTION", "severity": "warning", "section": sid,
                              "message": "A 40 m geometry erosion separates serviced lobes. Review the connection; road access is not proven."})
         count = len(member_indices)
+        completions=planning_metadata.get(root,{}).get('boundary_completions',[])
+        if completions:
+            gap_length=sum(item['gap_metres'] for item in completions)
+            findings.append({'code':'PLANNING_BOUNDARY_CONTINUATION','severity':'warning','section':sid,
+                'message':f'This boundary includes {gap_length:.0f} m of inferred continuation through a mapped parcel gap to a water edge. It is a planning division, not a mapped road or verified truck-access link.'})
+        pockets=planning_metadata.get(root,{}).get('surrounded_pockets',[])
+        if pockets:
+            pocket_count=sum(len(p['members']) for p in pockets)
+            findings.append({'code':'SURROUNDED_SITE_OWNERSHIP','severity':'warning','section':sid,
+                'message':f'{pocket_count} address(es) in tiny surrounded sites share this planning area. Whole sites are preserved; no driveway, railway crossing or legal truck access is inferred.'})
         from .access import review_region
         access_review=review_region({'geometry':geometry,'members':set(member_indices)},points,geography)
         if access_review.get('unconnected_component_sizes'):
@@ -956,8 +973,26 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
         if railway_separates_services(metric,[points[i] for i in trusted if assignment[i]==sid],geography)]
     validation['railway_separation_preserved']=not railway_crossings
     validation['railway_crossing_areas']=railway_crossings
-    if railway_crossings:
-        findings.append({'code':'RAILWAY_BOUNDARY','severity':'error','message':'Published areas contain serviced populations on both sides of a complete finite railway divider.','sections':railway_crossings})
+    from .enclosures import divider_status, assumed_members
+    railway_violations=[];pocket_exceptions=[]
+    for (sid,_g),metric,root in zip(published.items(),published_projected,roots):
+        if sid not in railway_crossings:continue
+        members={i for i in trusted if assignment[i]==sid}
+        metadata=planning_metadata.get(root,{})
+        status=divider_status(metric,members,metadata,points,geography,{'railway'})
+        if status['blocked']:
+            railway_violations.append(sid)
+        else:
+            ids=[rows[i]['id'] for i in sorted(members & assumed_members(metadata))]
+            pocket_exceptions.append({'section':sid,'divider':'railway','address_ids':ids,
+                'basis':'Operator-approved ownership of surrounded sites with fewer than ten addresses; truck access remains unverified.'})
+            findings.append({'code':'SURROUNDED_SITE_RAILWAY_ASSUMPTION','severity':'warning','section':sid,
+                'message':f'A railway separates {len(ids)} surrounded-site address(es) from the surrounding population. They share planning ownership under the tiny-site rule; mapped legal pickup access still needs verification.'})
+    validation['railway_boundary_policy_passed']=not railway_violations
+    validation['railway_crossing_violations']=railway_violations
+    validation['surrounded_pocket_boundary_exceptions']=pocket_exceptions
+    if railway_violations:
+        findings.append({'code':'RAILWAY_BOUNDARY','severity':'error','message':'Published areas contain serviced populations across a complete finite railway divider beyond the recorded tiny-site exception.','sections':railway_violations})
     major_crossings=[sid for (sid,_g),metric in zip(published.items(),published_projected)
         if linear_separator(metric,[points[i] for i in trusted if assignment[i]==sid],geography,
             {'controlled_road','high_speed_road'})]
@@ -1091,6 +1126,7 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
         "input_hash": dataset.digest, "geography_hash": geography.digest,
         "settings": {**preferences,
                      "small_area_merge_threshold":100,"nearby_small_area_metres":500,"larger_areas_require_review":True,
+                     "surrounded_site_exclusive_limit":10,"surrounded_site_minimum_shared_perimeter":.8,
                      "target_is_hard_capacity": False, "coordinate_crs": "EPSG:4326", "geometry_crs": "EPSG:32614"},
         "summary": {"addresses": len(rows), "areas": len(sections), "natural_areas":natural_count,"assigned": len(assignment),
                     "estimated": len(rows) - len(trusted), "excluded_other_days": dataset.excluded,

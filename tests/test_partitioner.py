@@ -900,6 +900,29 @@ def test_municipal_line_still_cannot_cut_across_an_ordinary_frontage():
     assert result['validation']['split_protected_groups']==0
 
 
+@pytest.mark.parametrize('at_intersection',[True,False])
+def test_range_search_scores_road_following_intersections_but_rejects_real_frontage_cuts(at_intersection):
+    geo=SmallGeography(road=True)
+    geo.cells=[{'name':'Town','source_id':'town','geometry':box(CX-100,CY-100,CX+100,CY+100)}]
+    cross={'id':'crossing','name':'Cross Avenue','type':'STREET',
+           'geometry':LineString([(CX-200,CY),(CX+200,CY)])}
+    if at_intersection:
+        geo.roads=geo.roads+[cross];geo.road_tree=STRtree([r['geometry'] for r in geo.roads])
+    division={'id':'division','name':'Division','category':'community','rank':2,
+              'geometry':cross['geometry']}
+    geo.nearby_features=lambda g,c:[division] if 'community' in c and g.intersects(division['geometry']) else []
+    # Both populations are on the same curb of a single protected road run.
+    # Only the mapped crossing street can justify breaking that run here.
+    data=sample_dataset([(i,-5,-40 if i<1000 else 40,'Exact address','') for i in range(2000)])
+    result=plan(data,geo,minimum=900,maximum=1100)
+    assert result['summary']['errors']==0
+    assert sorted(f['properties']['addresses'] for f in result['areas']['features'])==([1000,1000] if at_intersection else [2000]),[(f.get('name'),f.get('reason')) for f in result['boundary_candidates']]
+    if at_intersection:
+        chosen=[f for f in result['boundary_candidates'] if f.get('chosen_for_split')]
+        assert any(f.get('road_following_intersection_exceptions') for f in chosen)
+    assert result['validation']['split_protected_groups']==0
+
+
 @pytest.mark.parametrize('touches',[True,False])
 def test_connected_corridor_may_end_at_boundary_but_cannot_extend_a_dead_end(touches):
     from partition_app.continuity import composite_corridors

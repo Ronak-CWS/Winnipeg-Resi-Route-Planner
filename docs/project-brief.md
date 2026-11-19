@@ -1,5 +1,61 @@
 # Winnipeg residential ASL and rear-load routing
 
+## 2026-11-18 - General boundary completion and tiny enclosed sites
+
+Engine 4.8 evaluates a bounded continuation from an actual mapped road junction
+to an existing mapped water boundary. It requires corroborating parallel parcel
+edges on both sides of the gap, no property-interior crossing, and the complete
+site, street/alley, parcel and connected-population checks. Candidate generation
+has a 300 m search limit and never adds a road to the access network. A continuation
+retains its unsupported-length penalty and an explicit planning-access warning.
+Street names, section IDs and desired example counts are not algorithm branches.
+
+The earlier Matheson East candidate stopped at Scotia and did not form two
+polygons, so it never received a split score. Continuing it also met an
+over-broad ordinary-frontage-group gate at the legitimate road intersection.
+That gate now consults the actual boundary continuity assessment, accepting only
+the affected road segments at a real road-following intersection. Coordinate,
+site and parcel protections and genuine street/alley cuts are unchanged.
+
+The general search generates Matheson and Polson alternatives from the same
+geometry rules. Focused scores are 18.936079 for Matheson (1,071/964), 26.173310
+for Polson (1,541/494), and 23.612593 unsplit. Lower is better; these are planning
+costs, not travel times or a score out of 100. No weights were adjusted to force
+Matheson to win. Its approximately 220 m inferred continuation contributes to
+the ordinary unsupported-boundary costs and does not prove legal truck access.
+
+The operator clarified that meaningful railway-separated communities remain
+distinct, but fewer than ten surrounded service addresses should not become
+their own tiny planning area. Whole pockets now join a larger contiguous owner
+sharing at least 80% of their actual perimeter. Water/highway barriers remain
+protected. Recorded railway exceptions cover fewer than ten addresses in total;
+the remaining community must still pass the rail test. Literal rail separation
+and the permitted planning exception are reported separately and truthfully.
+
+All 270 Python regressions pass; the JavaScript map checks also pass without
+network calls. Independent checks use the actual saved geometry and original
+source fields, inventory all changed neighbours, and check serviced parcels,
+coverage, overlap and major dividers. Chrome inspection covers 12 saved
+comparison views, including parcel-gap detail, using local vectors only.
+
+- Wednesday: 22,202 source IDs; 43 areas; 0 errors; 4 above 1,100; 3 enclosed-site unions; 3 changed comparison groups. Complete run 1196.8 s; optional search complete: True. Cache `5f4d9e246fe19dd141712b52891fb83b284198c8e396f8a19ca94d96b33fd5ff`.
+- Thursday: 19,316 source IDs; 30 areas; 0 errors; 4 above 1,100; 2 enclosed-site unions; 3 changed comparison groups. Complete run 693.2 s; optional search complete: True. Cache `d50b6c458c9360587d4a9f7cb666bb5b85243ef5d46df06e8cd327abea220479`.
+  Selected completion: Matheson Ave E / mapped natural edge, counts [1071, 964], score 23.612593 → 18.936079.
+
+The six Wednesday/Thursday exports missing after the interrupted session are
+restored with the checked results. All 22 other delivery-root files retain their
+baseline hashes. The app at http://127.0.0.1:8765 serves the saved replacement and
+preserves the active weekday. Original 4.7 results, screenshots, source backups,
+code hashes and publication receipts remain in the existing delivery audit:
+`outputs/2026-11-04_monday_map/audit/partition_app/enclosure_2026-11-17/`.
+
+Local B08 is complete after saved-result and visual verification. B07 remains
+open for other unresolved oversized areas and boundary/access examples. The
+earlier statement that the finite road alone cannot split THU-004 remains true;
+the new, explicitly inferred continuation is a different checked candidate.
+No workbook upload, truck solve or live basemap request was performed.
+
+
 ## Connected service populations and coherent park boundaries - 2026-11-16
 
 Engine 4.7 uses actual mapped road nodes before optional count merges. Touching

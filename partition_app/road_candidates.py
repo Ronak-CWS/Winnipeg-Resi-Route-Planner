@@ -3,7 +3,84 @@ import hashlib,heapq,math
 from collections import defaultdict
 from shapely.geometry import Point,LineString
 from shapely.ops import unary_union,nearest_points
+from shapely.strtree import STRtree
 from .geography import line_parts,canonical
+
+
+def natural_edge_completions(parent,geography,roads,*,maximum_metres=300,limit=24):
+    """Join road junctions to mapped water edges through corroborated parcel gaps.
+
+    These are finite planning boundaries, never additional roads or truck links.
+    Require two mapped cadastral flanks, an actual road junction at the start,
+    a mapped water boundary at the end, and no property-interior crossing.
+    Unsupported length keeps its ordinary physical/continuity score.
+    """
+    if not hasattr(geography,'parcel_tree'):return []
+    from .geography import divider_line,subdivide
+    water=geography.nearby_features(parent.boundary.buffer(8),{'waterway','water_area'})
+    if not water:return []
+    natural=unary_union([divider_line(f) for f in water])
+    base=getattr(geography,'base_roads',geography.roads)
+    if getattr(geography,'continuity_road_source',None) is not base:
+        geography.continuity_road_source=base
+        geography.continuity_road_tree=STRtree([r['geometry'] for r in base])
+    found={}
+    for road in roads:
+        line=road['geometry']
+        if line.geom_type!='LineString' or line.length<50:continue
+        for at_end in (False,True):
+            start=line.interpolate(line.length if at_end else 0)
+            if not parent.contains(start) or start.distance(parent.boundary)<=8:continue
+            inner=line.interpolate(max(0,line.length-50) if at_end else min(50,line.length))
+            dx,dy=start.x-inner.x,start.y-inner.y;length=math.hypot(dx,dy)
+            if not length:continue
+            junction=[base[int(j)] for j in geography.continuity_road_tree.query(start.buffer(.05),predicate='intersects')]
+            junction=[r for r in junction if r['id'] not in road.get('road_ids',[])
+                      and r.get('type')!='BRIDGE' and r['geometry'].distance(start)<.05]
+            if not junction:continue
+            ray=LineString([start,(start.x+dx/length*maximum_metres,start.y+dy/length*maximum_metres)])
+            hits=ray.intersection(parent.boundary)
+            endpoints=[p for p in getattr(hits,'geoms',[hits]) if p.geom_type=='Point' and p.distance(start)>8]
+            if not endpoints:continue
+            end=min(endpoints,key=start.distance)
+            if end.distance(natural)>8:continue
+            gap=LineString([start,end])
+            if gap.difference(parent.buffer(.02)).length>.05:continue
+            nearby=[geography.parcels[int(j)] for j in geography.parcel_tree.query(gap.buffer(12),predicate='intersects')]
+            if any(gap.intersection(p['geometry'].buffer(-.02)).length>1e-6 for p in nearby):continue
+            # Paired, roughly parallel parcel edges corroborate a real narrow
+            # unserviced gap. Empty land by itself is not boundary evidence.
+            flanks={-1:[],1:[]};parcel_ids=set()
+            for parcel in nearby:
+                for edge in line_parts(parcel['geometry'].boundary):
+                    coords=list(edge.coords)
+                    for a,b in zip(coords,coords[1:]):
+                        ex,ey=b[0]-a[0],b[1]-a[1];size=math.hypot(ex,ey)
+                        if size<5 or abs(ex*dx+ey*dy)/(size*length)<.95:continue
+                        segment=LineString([a,b]);middle=segment.interpolate(.5,normalized=True)
+                        side=1 if dx*(middle.y-start.y)-dy*(middle.x-start.x)>0 else -1
+                        mask=segment.buffer(12,cap_style=2)
+                        if gap.intersection(mask).length<5:continue
+                        flanks[side].append(mask);parcel_ids.add(parcel['id'])
+            paired=gap.intersection(unary_union(flanks[-1])).intersection(unary_union(flanks[1])).length
+            if paired<max(30,gap.length*.35):continue
+            # Two centimetres of numerical contact are confined to the mapped
+            # receiving edge. It is not a new land connector.
+            contact=LineString([start,(end.x+dx/length*.02,end.y+dy/length*.02)])
+            candidate=unary_union([line,contact])
+            try:
+                if len(subdivide(parent,[candidate]))<2:continue
+            except ValueError:continue
+            key=canonical(candidate)
+            found[key]={'id':'road-natural-edge-'+hashlib.sha256(key.encode()).hexdigest()[:16],
+                'name':road['name']+' / mapped natural edge','geometry':candidate,
+                'road_ids':road.get('road_ids',[]),'cost':candidate.length,
+                'completion_evidence':{'kind':'parcel-bounded gap to mapped water boundary',
+                    'gap_metres':round(gap.length,3),'paired_parcel_edge_metres':round(paired,3),
+                    'parcel_ids':sorted(parcel_ids),'natural_feature_ids':sorted(f['id'] for f in water if divider_line(f).distance(end)<=8),
+                    'road_junction_ids':sorted(r['id'] for r in junction),
+                    'truck_access_inferred':False}}
+    return sorted(found.values(),key=lambda r:(r['cost'],r['id']))[:limit]
 
 
 def complete(line,parent,geography):

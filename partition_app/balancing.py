@@ -182,11 +182,13 @@ def rebalance(occupied, members, nearby_links, points, buckets, parcels, geograp
             # try complete mapped streets before constructing a parcel mesh.
             # The same ownership/parcel/continuity gates apply to both paths.
             from .continuity import corridors, composite_corridors
-            from .road_candidates import chains
+            from .road_candidates import chains,natural_edge_completions
             streets=corridors(geography,geometry)
             candidates.extend((dict(r, category='street_corridor', rank=6,
-                evidence='Finite continuous City street; ordinary-road fallback'),)
-                for r in streets+composite_corridors(streets,geometry)+chains(geometry,geography))
+                evidence=('Mapped street with a parcel-corroborated planning continuation to a mapped water edge; not a truck-access link.'
+                          if r.get('completion_evidence') else 'Finite continuous City street; ordinary-road fallback')),)
+                for r in streets+composite_corridors(streets,geometry)+chains(geometry,geography)
+                    +natural_edge_completions(geometry,geography,streets))
         best=None
         for chosen in candidates:
             ordinary=all(f['category']=='street_corridor' for f in chosen)
@@ -213,6 +215,10 @@ def rebalance(occupied, members, nearby_links, points, buckets, parcels, geograp
                 'stage':'natural correction' if natural_only else 'range',
                 'ordinary_road_fallback':ordinary,
                 'evidence':'Finite municipal/broad-road lines, optionally completed by mapped park edges. No ordinary-road or alley cutting.'}
+            completions=[f['completion_evidence'] for f in chosen if f.get('completion_evidence')]
+            if completions:
+                entry['boundary_completions']=completions
+                entry['evidence']='Mapped street with a parcel-corroborated planning continuation. Unsupported length remains penalized; truck access is not inferred.'
             def reject(reason):
                 audit['rejections'][reason]+=1;entry['reason']=reason;ledger.append(entry)
             try:
@@ -232,12 +238,24 @@ def rebalance(occupied, members, nearby_links, points, buckets, parcels, geograp
             populated={j:parts[j] for j in part_members}
             if len(populated)<2 or len(populated)>math.ceil(len(indices)/lower)+1:
                 reject('no useful serviced division');continue
-            split_group=False
+            split_group=False;intersection_groups=[]
             for group,group_members in buckets.items():
                 if group in allowed:continue
                 owners={ownership[i] for i in group_members if i in ownership}
-                if len(owners)>1:split_group=True;break
+                if len(owners)>1:
+                    if group[0]=='ordinary segment':intersection_groups.append(group)
+                    else:split_group=True;break
             if split_group:reject('protected street, site or coordinate group');continue
+            if intersection_groups:
+                from .continuity import assess
+                preliminary=assess(internal_seams(populated.values()),ownership,points,buckets,geography)
+                through_intersections={source for item in preliminary.get('road_following_intersections',[])
+                                       for source in item.get('ordinary_segment_ids',[])}
+                if (preliminary['street_breaks'] or preliminary['alley_side_splits']
+                        or any(group[1] not in through_intersections for group in intersection_groups)):
+                    reject('protected ordinary frontage outside a valid road-following intersection');continue
+                allowed.update(intersection_groups)
+                entry['road_following_intersection_exceptions']=[list(group) for group in intersection_groups]
             # Assign complete empty faces to one adjoining child. These faces
             # are real existing land, never buffers or invented bridges.
             empty={j for j in range(len(parts)) if j not in populated}
@@ -365,6 +383,8 @@ def rebalance(occupied, members, nearby_links, points, buckets, parcels, geograp
         from .pockets import separate_sparse_pockets,consolidate_sparse_pockets
         improved,audit['sparse_pockets']=separate_sparse_pockets(list(regions.values()),points,buckets,parcels,geography,progress)
         improved,audit['sparse_pockets']['consolidation']=consolidate_sparse_pockets(improved,points,geography)
+        from .enclosures import consolidate as consolidate_enclosures
+        improved,audit['surrounded_pockets']=consolidate_enclosures(improved,points,geography)
         regions=dict(enumerate(improved))
         from .continuity import audit_boundaries
         audit['continuity']['remaining']=audit_boundaries(list(regions.values()),points,buckets,geography)
@@ -384,5 +404,7 @@ def rebalance(occupied, members, nearby_links, points, buckets, parcels, geograp
             region['reason']+=' Last-resort whole-frontage regrouping was needed. Review rear-property/alley boundaries and actual pickup access.'
         if region.get('sparse_pocket'):
             region['reason']+=' Sparse service pocket retained across a real boundary; no compatible nearby planning merge was found. Its truck assignment is evaluated with neighbouring work.'
+        if region.get('surrounded_pockets'):
+            region['reason']+=' Surrounded sites with fewer than ten addresses share this planning area; actual pickup and railway access remain unverified.'
         final.append(region)
     return final,audit

@@ -16,6 +16,12 @@
   Apply the same finite-corridor evidence rules throughout the city. Municipal
   alignment supports scoring; it must not be an eligibility gate that protects
   an inferior existing alley seam. Never hardcode example street names or IDs.
+- User clarification 2026-11-17: railway/access separation remains appropriate
+  for meaningful community populations, but must not strand fewer than ten
+  addresses in a completely or almost completely surrounded planning pocket.
+  Merge such whole sites into their dominant surrounding owner, record the
+  railway exception and unverified access, and retain other populated-bank,
+  water, highway, parcel and frontage checks. This never invents truck access.
 - Valid is not necessarily best: prefer a complete mapped school, park or
   commercial edge over an ordinary-road split when it preserves useful adjacent
   frontages. Major rail/water/highway evidence still wins. Generate these

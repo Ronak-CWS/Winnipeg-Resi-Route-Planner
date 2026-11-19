@@ -181,6 +181,8 @@ def assess(seam, ownership, points, buckets, geography, supported=None):
                     followed=[r['name'] for r,g in aligned_streets if r['key']!=road['key'] and g.distance(cross)<8]
                     if followed:
                         road_following_intersections.append({'road':road['name'],'boundary_roads':sorted(set(followed)),
+                            'ordinary_segment_ids':[source for source in road['road_ids']
+                                if source in road_by_id and road_by_id[source]['geometry'].distance(cross)<8],
                             'crossing':[round(cross.x,2),round(cross.y,2)],'members':[a,b]})
                         seen.append(cross);break
                     others=[r['name'] for r in getattr(geography,'base_roads',geography.roads)
