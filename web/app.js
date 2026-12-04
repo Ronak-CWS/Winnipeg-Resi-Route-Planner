@@ -42,9 +42,11 @@ function setDayLabels(){
 }
 function exampleChanged(){
   const day=$('example-day').value,name=dayName(day);
-  $('demo-button').textContent=`Load ${name} addresses ↗`;
-  $('empty-demo').textContent=`Load ${name} addresses →`;
-  $('download-input').textContent=`Download ${name} Excel upload ↓`;
+  const assigned=(session?.assigned_demo_days||['MONDAY']).includes(day);
+  if($('example-scope'))$('example-scope').textContent=assigned?`Area 1 ${name} addresses assigned ASL or RL. The review workbook lists addresses held out of routing.`:'Older lists need a PickupType column before upload.';
+  $('demo-button').textContent=`Load ${name}${assigned?' assigned':''} addresses ↗`;
+  $('empty-demo').textContent=`Load ${name}${assigned?' assigned':''} addresses →`;
+  $('download-input').textContent=`Download ${name}${assigned?' assigned':''} Excel upload ↓`;
   $('download-input').href='/api/workbook?day='+encodeURIComponent(day);
 }
 function resetForUpload(){
@@ -89,7 +91,7 @@ async function loadInput(file){
     const data=await api(path,{method:'POST',headers:file?{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(file.name)}:{},body:file?await file.arrayBuffer():undefined});
     inputId=data.input_id;inputDay=data.day;window.partitionApp.input=data;setDayLabels();
     $('input-receipt').hidden=false;
-    $('input-receipt').innerHTML=`<strong>✓ ${fmt(data.count)} ${esc(dayName())} addresses</strong><span>${fmt(data.distinct_coordinates)} locations · ${data.excluded?fmt(data.excluded)+' other-day rows excluded':'Every source ID retained'}</span><span class="filename">${esc(data.source)}${data.sheet?' / '+esc(data.sheet):''}</span>`;
+    $('input-receipt').innerHTML=`<strong>✓ ${fmt(data.count)} ${esc(dayName())} addresses</strong><span>${fmt(data.distinct_coordinates)} locations · ${data.excluded?fmt(data.excluded)+' other-day rows excluded':'Every source ID retained'}</span><span>${fmt(data.pickup_types?.ASL||0)} ASL · ${fmt(data.pickup_types?.RL||0)} RL</span><span class="filename">${esc(data.source)}${data.sheet?' / '+esc(data.sheet):''}</span>`;
     $('stat-addresses').textContent=fmt(data.count);$('stat-assigned').textContent='Validated input · ready to partition';
     $('workspace-title').textContent=`${dayName()} service areas.`;$('workspace-subtitle').textContent=`${fmt(data.count)} addresses loaded. Create service areas to see the partition.`;
     $('map-empty-title').textContent=`${dayName()} addresses are loaded.`;$('map-empty-copy').textContent='Choose your preferred range, then create service areas.';
@@ -199,7 +201,7 @@ function drawPoints(){
   }
   if(pointVisible)pointLayer.addTo(map);
 }
-function popup(records){return `<div class="popup-title">${records.length===1?esc(dayName()||'Selected day')+' service address':fmt(records.length)+' service records at this point'}</div>`+records.map(p=>`<div class="popup-record"><b>${esc(p.address)}</b><small>AddressId ${esc(p.id)} · ${esc(p.section)}</small><small>${esc(p.quality)} · ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</small></div>`).join('')+(window.routingUI?.pointDetails(records)||'');}
+function popup(records){return `<div class="popup-title">${records.length===1?esc(dayName()||'Selected day')+' service address':fmt(records.length)+' service records at this point'}</div>`+records.map(p=>`<div class="popup-record"><b>${esc(p.address)}</b><small>AddressId ${esc(p.id)} · ${esc(p.section)}${p.pickup_type?' · '+esc(p.pickup_type):''}</small><small>${esc(p.quality)} · ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</small>${p.pickup_hold?'<small>Pending pickup · '+esc(p.pickup_hold)+'</small>':''}</div>`).join('')+(window.routingUI?.pointDetails(records)||'');}
 function fitAddresses(){if(current?.points.length)map.fitBounds(L.latLngBounds(current.points.map(p=>[p.lat,p.lon])),{animate:false,padding:[35,35],maxZoom:17});}
 function boundaryNotice(properties){
   const quality=properties.boundary_quality;
