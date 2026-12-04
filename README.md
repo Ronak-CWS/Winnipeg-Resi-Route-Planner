@@ -1,7 +1,35 @@
 # Winnipeg Residential Route Planner
 
+New uploads require **PickupType** with **ASL** or **RL** on every selected
+address. Use the same pickup type for each selected stream. The assigned-address
+workbooks for all five weekdays are available in the app. The full weekday
+review workbooks retain exclusions and unresolved addresses.
+
+An optional **PickupStreet** identifies a confirmed named collection road when
+it differs from the address on the house. Friday's McMicken Street pickups use
+this column together with **CollectionAccess = Alley**.
+For a confirmed unnamed lane, **PickupRoadId** identifies its exact segment in
+the local road inventory. The planner checks the segment's access, distance
+and travel direction for each property on either side.
+
+Truck routing uses up to four local processes to search sections and evaluate
+truck days. It compares section entrances and exits using directed road travel
+and the truck's dump stops. The final fleet solver shares a 120-second budget
+across its priorities. Both worker limits are in **Truck routes → Operating
+parameters → Road time & calculation**.
+
+New truck plans evaluate the **90% set-out** day against the 15:00–17:00
+yard-return window, with 16:00 onward preferred. They show a 100% comparison for the same address order.
+**Truck routes → Operating parameters → Daily and per-load truck capacity**
+holds a row for each stream and truck type. Productive routing targets 1,300
+gross addresses per ASL garbage truck and 1,400 per RL. The overload penalty
+rises steeply above 1,340 and 1,430, respectively. Daily maxima are 1,370
+ASL and 1,450 RL. The saved workspace allows
+710 pickups per RL garbage load and 650 per ASL garbage load. Garbage uses two loads and recycling uses one. Organics is optional
+and its operating inputs start blank.
+
 The local app detects the collection day from uploaded rows, worksheet names or
-filenames. The existing Monday and Tuesday lists are available in the app.
+filenames. The weekday selector loads the assigned addresses for the chosen day.
 It includes **Truck routes** alongside service areas, with separate
 garbage and recycling plans and editable operating inputs. Download the
 self-contained truck-review HTML to inspect assignments, loads and full road
@@ -9,22 +37,42 @@ trips. See [routing operation and current results](docs/routing-app.md).
 
 The earlier 59-truck result was rejected for poor utilization. The current
 search minimizes trucks and paid worker time, combines nearby sections and
-checks a 14:30-16:45 return window, preferring 15:30 onward. Coverage PASS alone does not establish an
+checks a 15:00–17:00 return window, preferring 16:00 onward. Coverage PASS alone does not establish an
 efficient or feasible fleet. Unresolved return/access issues stay visible.
 
-The current completed Monday review plan has **18 garbage + 11 recycling trucks**,
-with garbage returns **15:00-16:22** and recycling returns **15:37-16:44**.
-All 57 dumps meet the 60% fill target. The expanded search took 53m39s with
-four local workers; it retained the best complete refinement. Truck count is
-a calculated output, and ten recycling trucks was not demonstrated by this run.
-The reported 17 garbage / 12 recycling operation and the user's ten-recycling
-comparison do not constrain the solve. Open the
-[offline Monday truck review](http://127.0.0.1:8765/truck-maps.html?day=MONDAY) while the app is
-running, or download the self-contained HTML from Truck routes. All 43,014
-service events reconcile. Pickup access and garbage mass limitations remain
-explicit. See the routing notes for exact results and remaining exceptions.
+The December 2 Monday garbage plan covers 13,268 ASL and 8,043 RL addresses
+with **10 ASL and 6 RL trucks**. Its 16 trucks each make two disposal visits.
+Six trucks return within 15:00–17:00 and ten return earlier, starting at
+14:04. Recycling uses 11 ASL and 6 RL trucks. The downloaded HTML includes
+both streams and street details. [Open the Monday truck map](http://127.0.0.1:8765/truck-maps.html?day=MONDAY).
 
-Last reviewed: 2026-11-16. Weekday files share the existing delivery folder.
+The earlier November 30 **Monday return-window review** used a fixed 06:15 start, four active garbage
+pickups per minute and 11.5 stopped seconds per pickup for both streams.
+Each stream has 10 ASL and 7 RL trucks covering all 21,309 addresses once.
+At 90% set-out, garbage returns from **13:28 to 16:23**, with 13 trucks before
+15:00. Recycling returns from **12:30 to 15:27**, with 16 trucks before 15:00.
+The 34 garbage loads and 17 recycling loads meet capacity and minimum fill.
+The supervisor's separate garbage comparison uses 10 ASL and 6 RL trucks.
+At a trial RL daily maximum of 1,500, all six RL trucks return between 15:02
+and 16:14. Nine of the ten ASL trucks in that comparison finish early.
+The saved operating limits and both sets of return times are in
+`outputs/2026-11-30_route_operating_parameters/monday_4_per_minute/`.
+For the return-window priority, the planner labels a plan with early or late
+returns as a review. The productive priority shows the actual arrivals and
+flags early and late trucks in the map and route downloads.
+
+The Thursday and Friday Area 1 review maps in
+`outputs/2026-11-30_thursday_friday_shading/` include both books for each
+day. Each page has its own source scan and shaded, unshaded and marked-street
+layers. Search an address or source ID to see its equipment and serving access.
+Each review workbook includes the full source list and a source-page index.
+
+The five-day Area 1 coverage map and address-exceptions CSV are in
+`outputs/2026-12-01_area1_weekly_coverage/`. Choose a weekday or search
+an original address ID. The map compares the City's weekday territory with
+the closed same-day route sheets and shows addresses still awaiting a decision.
+
+Last reviewed December 1, 2026. Weekday files share the existing delivery folder.
 
 Calculate how many ASL and rear-load trucks are needed to complete each
 collection day's work within the operating limits. Produce balanced routes,

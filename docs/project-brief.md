@@ -1,5 +1,635 @@
 # Winnipeg residential ASL and rear-load routing
 
+## December 3 Tuesday driver boundaries
+
+For the two Tuesday ASL trucks that meet in Crestview, G-08 owns the east
+side of Cavalier Drive and G-04 the west side. Between Whytewold Road and
+Strathmillan Road, G-13 owns the 108 ASL properties from Bruce Avenue south
+to Lodge Avenue. From Lodge to Portage Avenue, G-07 owns 91 ASL properties
+and G-12 serves the nine confirmed RL pickups. Dispatch chose these boundaries
+with a fixed fleet. A workload target can be exceeded within the saved hard
+daily ceiling and actual load capacity.
+
+For productive garbage routes, check the final fleet for small detached
+pickup groups and consistent ownership on both banks of a mapped street.
+An independently supported street divider may have a different driver on
+each bank. Preserve directed passes, parcels, marked alley pairs, pickup
+coordinates and field access flags. Price the complete affected truck days
+and record their actual return times. The Tuesday replay moved 190 addresses
+among four trucks. All 21,097 addresses and both disposal trips per truck
+were verified in the December 3 offline garbage map.
+
+The subsequent independent run starts with the December 2 fleet and the
+mapped roads. It found the two Lodge blocks, measured both driver
+orientations and selected the requested boundary. G-13 has 1,322 addresses
+and returns at 14:57. G-07 has 1,293 and returns at 14:48. A straight
+boundary at Whytewold would have given G-07 1,401. The same search kept the
+original Cullen routes when a consolidated alternative left one driver
+with 911 addresses and a 13:21 return. The final search prices keeping the
+original routes for each pair as well as changing their boundary.
+
+Record dispatch feedback as local address groups and check every saved
+weekday revision against them. Source identity, ASL/RL, pickup access,
+original and pickup coordinates, actual load limits and the previously
+verified territories are independent checks. See
+`scripts/check_truck_boundary_feedback.py` and the review under
+`outputs/2026-12-03_automatic_garbage_boundaries/`. The older Monday
+River Heights split is open under R24.
+
+## December 3 Wednesday Templeton proposal
+
+Assign the 21 circled ASL pickups on the north side of Templeton Avenue east
+of Garden Park Drive to G-04 in the review map. The 80 opposite-side pickups
+belong to G-14 and the 124-home Meredith/Farlinger pocket belongs to G-05.
+The proposed truck days contain 1,354, 1,248 and 1,296 addresses respectively.
+The proposal covers ownership. Revised route times are pending.
+
+## December 2 dispatch frontage review
+
+The Tuesday operating list has 14,790 ASL and 6,307 RL addresses. Dispatch
+confirmed both backing rows along the Olive–Whytewold alley from Portage to
+Ness (127 addresses, including six rear-access corner sites on Bruce and Lodge)
+and the Strathmillan–Davidson alley from Portage to Lodge
+(46). Each address carries the exact mapped collection segment. The other
+Tuesday operating decisions cover Kay at Redfern, Turner, Vavasour, Fidler,
+Harmon, Hind, Rowand and the marked western frontage ends at Hearne, Keating,
+Kane and Traill. Across Tuesday, 85 existing RL addresses became ASL and 34
+existing ASL addresses became RL. The Wednesday list has 13,964 ASL and 7,930
+RL after confirming 234 ASL pickups on the Rivergrove and Riverbend exhibits.
+The original property coordinates, weekday transfers and intake IDs are preserved.
+
+For productive garbage days, compare joint exchanges among nearby drivers
+of the same equipment type. Use occupied parcels, both sides of a finite
+collection block, uninterrupted street runs, physically connected neighbours
+and City neighbourhoods. Check a genuine transfer of a late driver's detached
+work when adjacent trucks already serve that area. Price complete days for
+the alternative before choosing it, including both unloads and the yard
+return. The gross workload targets and hard ceilings still apply.
+
+The five verified Area 1 garbage maps scheduled 103,339 addresses. One Friday pickup, 76 Cornish Avenue, remains pending access. Same-equipment stretches with multiple drivers changed from 152 to 98. The ASL/RL fleet is Monday 10/6, Tuesday 12/5, Wednesday 11/6, Thursday 8/6, Friday 10/6. 41 truck days return before 15:00 and 0 after 17:00. Every scheduled truck has two measured unloads and every protected residential collection block has one same-equipment driver.
+
+## 2026-12-02 — Driver ownership between major intersections
+
+Dispatch wants one driver on a continuous residential street between major
+cross streets wherever the truck can carry the work. Apply this preference
+throughout the weekday garbage fleet. Treat ordinary intersections and
+changes in road-network segment IDs as continuous service. Check both
+frontages of a local block, occupied parcels and opposing houses using the
+same mapped rear lane. A road, rail or water barrier can support a change
+in territory. A different truck in the middle of a residential cluster needs
+operating evidence. Compare full truck days for both sides of a transfer.
+
+The 1,300 ASL and 1,400 RL targets count every assigned address. A complete
+street can justify some overtime while the trucks stay within the gross
+ceilings, receiver hours and per-load limits. Prefer a return between 15:00
+and 17:00, and as close to 15:00 as feasible for an early crew. Retain real
+arrival times and the existing fleet when evaluating geographic improvements.
+
+The revised offline maps and the live planner downloads match. Across the five
+days, 205 continuous stretches had multiple same-equipment drivers in the
+previous maps and 152 do in this revision. Same-equipment handoffs fell from
+220 to 164. All 8,742 protected collection blocks have a single owner. The
+five fleets serve 103,339 distinct routable addresses, exactly once apiece,
+and retain Friday 76 Cornish Avenue as pending. Every scheduled truck makes
+two loads within its limits. Of the 80 truck days, 39 return between 15:00
+and 17:00 and 41 return early. A start at 06:15 remains fixed.
+
+| Garbage day | ASL / RL trucks | Shared street stretches, previous to current | Before 15:00 |
+| --- | --- | --- | --- |
+| Monday | 10 / 6 | 57 to 39 | 11 |
+| Tuesday | 12 / 5 | 36 to 23 | 11 |
+| Wednesday | 11 / 6 | 28 to 20 | 2 |
+| Thursday | 8 / 6 | 48 to 38 | 1 |
+| Friday | 10 / 6 | 36 to 32 | 16 |
+
+Monday G-10 now serves the 260-address River Heights interior patch. Its
+complete day has 1,363 addresses and a 14:40 return. G-11 serves 1,367 and
+returns at 14:44. Tuesday G-01 serves all 112 Westgrove Way ASL addresses.
+G-01 and G-02 share the larger north Westdale workload, with 685 and 417 ASL
+addresses north of Rannock/Acorn respectively. The five verified HTMLs and
+ZIP are in `outputs/2026-12-02_garbage_truck_routes/`. The comparison on the
+same parcel geography, remaining street owners and truck capacities are in
+the delivery's `audit/street_ownership/` folder.
+
+## 2026-12-02 - Earlier five-day garbage maps with shared-boundary scoring
+
+The five-day garbage archive covers 103,339 of 103,340 input addresses. Friday ASL 76 Cornish Avenue remains pending pickup access. Each routable AddressId appears exactly once. Workloads use gross addresses. Expected lifts use 90% set-out. Capacity and final unloading were checked against each truck and day. The HTML files and ZIP are in outputs/2026-12-02_garbage_truck_routes/. After dispatch's G-02/G-03 exchange, the same test improved three additional Monday truck pairs. The final 16-truck Monday fleet has no further improving pair among the 9,428 measured territory choices checked. Monday garbage travel fell from 1,995.72 to 1,990.86 km and paid hours changed from 139.10 to 139.14.
+
+Monday uses 10 ASL and 6 RL trucks for 21,311 addresses. Crews return from 13:58:47 to 16:41:55, with 10 before 15:00 and 0 after 17:00. The saved map has 2,013 checked collection blocks and 14 work areas flagged for boundary review.
+
+Tuesday uses 12 ASL and 5 RL trucks for 21,097 addresses. Crews return from 14:02:34 to 15:27:46, with 11 before 15:00 and 0 after 17:00. The saved map has 1,896 checked collection blocks and 3 work areas flagged for boundary review.
+
+Wednesday uses 11 ASL and 6 RL trucks for 21,894 addresses. Crews return from 14:25:36 to 15:54:08, with 3 before 15:00 and 0 after 17:00. The saved map has 1,872 checked collection blocks and 4 work areas flagged for boundary review.
+
+Thursday uses 8 ASL and 6 RL trucks for 19,298 addresses. Crews return from 14:59:58 to 16:53:32, with 1 before 15:00 and 0 after 17:00. The saved map has 1,753 checked collection blocks and 10 work areas flagged for boundary review.
+
+Friday uses 10 ASL and 6 RL trucks for 19,739 addresses. Crews return from 13:54:10 to 14:51:36, with 16 before 15:00 and 0 after 17:00. The saved map has 1,208 checked collection blocks and 4 work areas flagged for boundary review.
+
+## 2026-12-02 - Garbage territory ownership at Marksbridge and Hennessey
+
+Dispatch approved a reciprocal exchange between Monday garbage G-02 and G-03.
+G-02 now serves all 74 addresses in the Marksbridge piece, and G-03 serves
+all 134 in the Hennessey piece. Their workloads are 1,202 and 1,282 addresses
+and their measured yard arrivals are 13:59 and 14:16. They use two loads each.
+A Monday fleet-wide check subsequently improved three other truck pairs at
+the same fleet size. Across the four exchanges, eight truck schedules changed.
+Total garbage travel fell from 1,995.72 to 1,990.86 km. The remaining fourteen
+weakly attached work areas have no improving two-truck exchange among the
+9,428 measured territory options checked. The
+Monday garbage-only map is in `outputs/2026-12-02_garbage_truck_routes/`.
+The earlier combined Monday link also includes the exchange.
+
+On productive routes a work area incurs 120 score points when another
+compatible, road-accessible neighbour shares at least 100 m of border and
+more than four times the contact with its own truck's territory. The
+allocator tests complete transfers and reciprocal exchanges. It checks the
+best available pairs against the entire ordered fleet score after a
+time-limited solve. Load requirements, lateness and truck count keep
+precedence. Protected blocks, gross-address limits and measured clocks apply.
+The revised Monday garbage range is 13:59–16:42, with ten returns before 15:00.
+
+## 2026-12-02 - Verified Monday workload and fleet
+
+Monday covers 21,311 addresses per stream, including 13,268 ASL and 8,043 RL. Garbage uses 10 ASL and 6 RL with 1,222–1,379 addresses per truck. Crews start at 06:15. Garbage yard arrivals run from 14:04 to 16:42, with 10 before 15:00 and zero after 17:00. Recycling uses 11 ASL and 6 RL with 17 loads, returning from 12:29 to 14:52. Both streams cover every operating ID exactly once. The public Monday download and five-day archive are in outputs/2026-12-01_weekday_truck_routes/.
+
+The whole-section plan used 14 ASL and 8 RL garbage trucks. The revised Monday plan uses six fewer trucks. All 2,013 checked equipment-specific local collection blocks have one owner per stream. The offline map assigns all 230 addresses on Tweedsmuir, Whidden, Hawkesbury, Sedgeley, Sandcliffe and Brentcliffe to G-02 for garbage. Use supported physical subdivision candidates, retain measured incumbents and compare complete connected covers against gross workload, early returns and community cohesion. The longest garbage territory (G-16) spans 9.28 km between its most distant serviced properties. The western Wilkes South addresses and actual early returns remain visible for dispatch review.
+
+## 2026-12-02 – Monday garbage workload targets
+
+Dispatch assigned the Monday properties east of Renfrew, west of Cambridge,
+south of Academy and north of Kingsway to ASL for both streams. This moved
+797 addresses from RL to ASL. The operating upload contains 13,268 ASL and
+8,043 RL addresses. Source IDs and pickup access carry forward.
+
+The garbage solver targets 1,300 addresses passed per ASL and 1,400 per RL.
+The workload penalty increases gradually through 1,340 ASL and 1,430 RL,
+then more steeply up to the hard maxima of 1,370 and 1,450. Garbage trucks
+plan two loads with at most 650 ASL or 710 RL pickups per load. Recycling
+retains its own capacity profile. The 06:15 start, 90% set-out assumption
+and 15:00–17:00 yard target apply to measured truck days. The supervisor's
+10 ASL and 6 RL comparison applies to garbage.
+
+## 2026-12-01 - Truck maps after verified weekday transfers
+
+Monday, Tuesday, Wednesday, Thursday and Friday ran in that order after the verified transfers. All used the saved Monday equipment limits and community priority. Crews start at 06:15 and target a 16:00 yard return within the 15:00–17:00 window at 90% set-out. Each operating address is accounted for once per stream. Dispatch placed 76 Cornish Avenue (Friday ASL, ID 142566) on hold until its right-side collection access is confirmed. The Friday HTML marks its location and excludes it from both truck schedules. All selected trucks passed the daily and load-capacity checks. The offline HTML maps and verification receipts are in outputs/2026-12-01_weekday_truck_routes/.
+
+Monday · 21,311 routed addresses per stream. garbage 22 trucks (14 ASL, 8 RL), returns 11:03–15:10, 21 early and 0 late. recycling 22 trucks (14 ASL, 8 RL), returns 10:18–13:52, 22 early and 0 late.
+
+Tuesday · 21,097 routed addresses per stream. garbage 27 trucks (18 ASL, 9 RL), returns 10:26–15:08, 26 early and 0 late. recycling 27 trucks (18 ASL, 9 RL), returns 08:58–13:53, 27 early and 0 late.
+
+Wednesday · 21,894 routed addresses per stream. garbage 28 trucks (15 ASL, 13 RL), returns 10:23–15:27, 26 early and 0 late. recycling 28 trucks (15 ASL, 13 RL), returns 08:26–13:28, 28 early and 0 late.
+
+Thursday · 19,298 routed addresses per stream. garbage 21 trucks (12 ASL, 9 RL), returns 10:06–15:27, 18 early and 0 late. recycling 21 trucks (12 ASL, 9 RL), returns 08:37–13:30, 21 early and 0 late.
+
+Friday · 19,739 routed addresses per stream. 1 pending pickup. garbage 20 trucks (13 ASL, 7 RL), returns 10:16–14:57, 20 early and 0 late. recycling 19 trucks (12 ASL, 7 RL), returns 10:20–13:27, 19 early and 0 late.
+
+Community maps report the actual early and late arrivals for each truck.
+
+## 2026-12-01 - First Friday fleet before the community-search timeout correction (superseded)
+
+Monday, Tuesday, Wednesday, Thursday and Friday ran in that order after the verified transfers. All used the saved Monday equipment limits and community priority. Crews start at 06:15 and target a 16:00 yard return within the 15:00–17:00 window at 90% set-out. Each operating address is accounted for once per stream. Dispatch placed 76 Cornish Avenue (Friday ASL, ID 142566) on hold until its right-side collection access is confirmed. The Friday HTML marks its location and excludes it from both truck schedules. All selected trucks passed the daily and load-capacity checks. The offline HTML maps and verification receipts are in outputs/2026-12-01_weekday_truck_routes/.
+
+Monday · 21,311 routed addresses per stream. garbage 22 trucks (14 ASL, 8 RL), returns 11:03–15:10, 21 early and 0 late. recycling 22 trucks (14 ASL, 8 RL), returns 10:18–13:52, 22 early and 0 late.
+
+Tuesday · 21,097 routed addresses per stream. garbage 27 trucks (18 ASL, 9 RL), returns 10:26–15:08, 26 early and 0 late. recycling 27 trucks (18 ASL, 9 RL), returns 08:58–13:53, 27 early and 0 late.
+
+Wednesday · 21,894 routed addresses per stream. garbage 28 trucks (15 ASL, 13 RL), returns 10:23–15:27, 26 early and 0 late. recycling 28 trucks (15 ASL, 13 RL), returns 08:26–13:28, 28 early and 0 late.
+
+Thursday · 19,298 routed addresses per stream. garbage 21 trucks (12 ASL, 9 RL), returns 10:06–15:27, 18 early and 0 late. recycling 21 trucks (12 ASL, 9 RL), returns 08:37–13:30, 21 early and 0 late.
+
+Friday · 19,739 routed addresses per stream. 1 pending pickup. garbage 59 trucks (33 ASL, 26 RL), returns 09:36–14:43, 59 early and 0 late. recycling 64 trucks (38 ASL, 26 RL), returns 08:14–12:51, 64 early and 0 late.
+
+Community maps report the actual early and late arrivals for each truck.
+
+## December 1, 2026 · Community truck territories
+
+Dispatch ranks compact territories and single-truck ownership of both sides
+of a residential collection block ahead of the 15:00–17:00 yard target.
+The 06:15 start, receiver hours, final unload, equipment and capacity limits
+still apply. The default truck calculation retains whole sections for each
+equipment type. First test whether a neighbouring section can serve an
+entire shared block within its limits. This reduced Monday's largest RL
+section from 1,426 to 1,399 addresses on the verified intake. A remaining
+daily limit, planned-load capacity or infeasible receiver visit can require a
+mapped split. The original return-window scenario is
+available in Operating parameters.
+
+## December 1, 2026 · Five-day Area 1 coverage
+
+The five City A + B weekday regions on SWS-2025-01 cover 224.75 km² in
+Area 1. Closed same-day route territories, including dispatch-confirmed
+Friday extensions, cover 138.95 km². A further 1.43 km² has only open
+hatching or street ink. The weekly union counts overlapping weekday edges
+once. The offline map shows the City drawing, same-day gaps and individual
+address decisions in `outputs/2026-12-01_area1_weekly_coverage/`.
+
+The original Sheet1 contains 104,022 distinct IDs. Dispatch approved a
+weekday change when the receiving City day, route sheet and equipment agree.
+All 23 candidates passed, including the parcel check at 3406 Assiniboine.
+The five operating uploads now contain 64,087 ASL and 39,253 RL addresses.
+The 682 exceptions comprise 420 equipment or sheet holds, 203 boundary
+holds, 58 outside the five weekday colours and one explicit exclusion.
+The original workbook weekday and row are preserved in the transfer CSV
+beside the weekly map. Each ID has one operating disposition.
+
+Thursday printed map 15 follows Sinclair, Alfred, Aikins, College, Main
+and Pritchard. All four copies use the City road centrelines. The corrected
+5.41 km perimeter leaves all 19,316 source-address memberships intact.
+
+On Wednesday 1 page 5, dispatch confirmed ASL for matched homes without
+another serving sheet. Of 1,707 visible frontages, 570 already had an owner
+and 1,000 had only the supplemental sheet. The remaining 137 also touch map
+4's open marks. Either reading gives ASL, and each address enters the upload
+once. This produced 13,724 ASL and 8,161 RL addresses on the original
+Wednesday intake. Nine verified transfers bring the operating figures to
+13,730 ASL and 8,164 RL.
+
+## December 1, 2026 · Friday equipment assignments
+
+The Friday intake has 19,764 original address IDs. The routing upload contains
+12,379 ASL and 7,360 RL addresses. Both streams use the same truck type at
+each address. The register holds 23 addresses for review and records two
+outside the Area 1 Friday boundary.
+
+On Friday 1 page 2, McMicken Street serves as the pickup alley from Ellice
+to Cumberland. All 121 adjoining Friday addresses have ASL and alley access,
+including the homes facing Furby and Langside. Page 3 has three ASL alleys
+serving 321 addresses. The upper limit on page 5 is Ellice Avenue. On page 13,
+the two marked blocks west of Weston contain 94 RL addresses. The rest of
+the sheet is ASL. On page 16, both banks of the Sackville–Amherst alley
+are RL (119 addresses) and the remaining section is ASL.
+
+Friday's upload carries McMicken in the optional PickupStreet column. The
+planner matched all 121 properties to the named public road in the local
+network, with the correct travel direction on either side. The furthest
+property coordinate is 37.02 m from its mapped pickup position.
+
+The offline Friday map and both Excel files are in
+`outputs/2026-11-30_thursday_friday_shading/`. The register's Pages sheet
+relates all 25 source pages to the 15 operating territories. Friday 1 pages
+11 and 17 repeat pages 2 and 4. Printed map 10 means Armstrong Point in
+Friday 2 and the Wall Street industrial area in Friday 1.
+
+## December 1, 2026 · Thursday equipment assignments
+
+Operations provided rules for all 15 Thursday routes in Area 1. Thursday 1
+has 18 pages. Pages 14, 17 and 18 repeat the printed routes on pages 5, 3
+and 8, respectively. The eight pages of Thursday 2 show additional copies.
+Each copy retains its own pen marks. The address register's Pages sheet
+relates every source page to the instructions used.
+
+The red printed lines identify rear alleys and the yellow lines identify
+front streets. A marked alley serves the lots backing onto either bank. A
+marked front street serves the frontages on either side. When both are
+marked for the same house, the rear lane supplies access. Garbage and
+recycling use the same assigned equipment. The three marked stretches of
+Magnus Avenue on Thursday 1 page 3 are ASL, as are Burrows from McKenzie
+to Main and the marked Alfred and McKenzie frontages. The two intermediate
+unmarked stretches of Magnus are RL.
+
+The verified register retains all 19,316 original Thursday IDs. The app
+upload includes 10,767 ASL and 8,531 RL. Six need an equipment or frontage
+decision and 12 lie outside Area 1 Thursday. The printable source inventory,
+offline address map and Excel workbooks are under
+`outputs/2026-11-30_thursday_friday_shading/`.
+
+## December 1, 2026 · Hard yard-return window
+
+Every truck in a published schedule must arrive at the yard from 15:00 to
+17:00 inclusive at 90% set-out. The 06:15 crew start is fixed and 16:00 is
+preferred. Post-trip work contributes to paid hours after arrival. The
+planner checks actual arrival seconds and keeps failed attempts as explicitly
+labelled reviews. A later failed attempt preserves any previous qualifying
+schedule and displays the outcome of the latest calculation.
+
+The December 1 check used all 32 saved territory pools from the November 30
+Monday run. Across all four subdivisions, 24,145 garbage route options and
+24,049 recycling options were evaluated. Even when the in-window territories
+from all subdivisions were available together, 3,123 ASL garbage addresses
+had zero eligible candidates. The hard window also left 14,225 recycling
+addresses outside the tested in-window territories. No tested combination
+could meet the window for either stream under the saved limits. The archived
+truck clocks remain available in the Monday return-window review.
+
+## Monday supervisor fleet and Thursday/Friday map review, November 30, 2026
+
+Operations confirmed a fixed 06:15 start for every truck. At 90% set-out,
+15:00 is the earliest yard return, 16:00 is the target and 17:00 is the
+latest. The supervisor's 10 ASL and 6 RL comparison applies to Monday garbage.
+The workspace uses 4 active garbage pickups per minute, 11.5 stopped seconds
+in both streams, and maximum garbage loads of 650 ASL and 710 RL pickups.
+The saved RL garbage daily range is 1,350–1,450 addresses passed.
+
+Each stream covered all 21,309 Monday addresses once. With 10 ASL and 7 RL,
+13 garbage trucks returned early (fleet range 13:28–16:23) and 16 recycling
+trucks returned early (12:30–15:27). Every planned load met capacity, minimum
+fill and receiving hours. Six RL trucks at 1,450 can pass 8,700 of the 8,838
+RL addresses. A separate test raised only the RL garbage daily maximum to
+1,500. Six RL trucks served 1,462–1,484 addresses each and returned from
+15:02 to 16:14. With ten ASL trucks, nine returned before 15:00. The full
+16-truck return window remains unresolved. Both maps and their schedules are
+in `outputs/2026-11-30_route_operating_parameters/monday_4_per_minute/`.
+
+The Thursday and Friday area reviews include 26 and 25 source pages,
+respectively. Both City A+B drawings are clipped to Area 1. Routes with the
+same printed number can have different extents or ink in the two books.
+Each page can be reviewed and classified separately. Friday 1 pages 9, 10
+and 16 have faint territory boundaries. Their enhanced scans are available
+beside the traced evidence. The maps and their checks are in
+`outputs/2026-11-30_thursday_friday_shading/`.
+
+## Wednesday equipment and revised yard returns, November 30, 2026
+
+The assigned Wednesday workbook is available through the normal weekday
+selector. The full register preserves all 22,202 source IDs and distinguishes
+the operating sheet from any overlapping printed territory. The offline
+review map includes all 20 source pages and searchable address decisions.
+The third marked alley on section 8 serves the six Mandalay Drive Unit B
+addresses and twelve Nihal Bay dwellings directly backing the shared drive.
+The current upload contains 12,587 ASL and 8,161 RL addresses. The register
+retains 1,326 for assignment review, 110 for boundary review and 18 outside
+the Area 1 Wednesday target. The 1,326 include 1,137 matched only to the
+unnumbered ASL sheet.
+The delivery is in `outputs/2026-11-30_tuesday_wednesday_shading/`.
+The separate operating instruction for new garbage and recycling truck plans
+is a 15:00–17:00 return to the yard, with 16:00 onward preferred, at 90%
+set-out. With the 06:15 crew start, 16:00 represents 9 h 45 min on duty.
+The earlier November 30 Monday run assigned each stream 10 ASL and 7 RL trucks
+with 21,309 address visits per stream. G-07 and G-13 returned at 14:48.
+The other 15 garbage trucks met the window. Recycling returned between
+11:35 and 14:30 on all 17 trucks. The saved plan has unresolved early returns.
+
+## Truck load limits and pickup pace, November 30, 2026
+
+The operating form shows ASL and RL limits for each collection stream. Both
+garbage and recycling are in operation. Operations confirmed a preferred
+1,350–1,450 addresses passed per day for RL garbage, a hard daily maximum of
+1,450 and 700 pickups per load. ASL garbage starts at 1,300 per day and 650
+per load. Recycling starts at 1,300 ASL and 1,400 RL addresses per day,
+with a normal load maximum of 1,350 and up to 27 additional pickups.
+New plans use each row's daily maximum for territory and fleet selection.
+The preferred minimum can yield to coverage and the operating clock.
+The effective load maximum also governs the comparison at 100% set-out.
+Organics has separate ASL and RL capacity rows. It starts unselected, with
+the capacity, stopped time, planned loads and receiver left for the operator.
+
+Garbage's 3.25 pickups per minute includes local driving and stopped service.
+At full set-out the planner compares the measured collection time with 18.46
+seconds per pickup. At 90% it saves only the stopped time for absent carts.
+The default stopped times are 12.5 seconds for garbage and 8.5 for recycling.
+
+## Tuesday address equipment, November 30, 2026
+
+The Tuesday Area 1 map and address register now apply operations' decisions by
+printed section. A marked rear alley serves the adjoining properties on both
+sides. An address may be on another street. Use the containing property and
+the actual marked run to establish that connection. The City pickup-side
+drawing remains a separate field. Each assigned ID has one truck type for
+both garbage and recycling.
+
+The Tuesday review and upload workbooks are in
+`outputs/2026-11-30_tuesday_wednesday_shading/`. The review records the
+source ID, section, evidence and decision for every Tuesday address. The
+assigned upload is the Tuesday example in the app. The map supports lookup by
+address or source ID. Operations confirmed that map 9 and Greenway Crescent
+are RL. The rules for sections 13 and 14 apply to named frontages. The marked streets east of section 14 and
+the blue streets on section 15 were read separately.
+
+In section 2, all 162 addresses north of Ness Avenue are RL and all 1,386 south
+of Ness are ASL. This includes the 89 Thompson Drive addresses south of Ness.
+In section 11, 1 Abercorn Grove is excluded. Both sides of Acorn Place, Berkley
+Street, West Park Place and Dumore Bay are RL. The Charleswood Road run between
+Roblin and Rannock is RL. Both sides of Roblin Boulevard, Betsworth Avenue
+and Rannock Avenue are RL between Charleswood and Berkley. The map shows the
+named street segments. The rest of section 11 follows its ASL sheet label.
+Membership near the City Tuesday edge uses the source point, route-sheet
+evidence and the containing parcel.
+
+The upload contains 21,086 addresses, with 14,730 ASL and 6,356 RL. Of the
+remaining rows, 101 need a truck or route-sheet decision, 31 need a scope
+boundary check, 14 fall outside the Tuesday target and one is excluded.
+
+## Tuesday and Wednesday route sheets, November 30, 2026
+
+Operations is reviewing the Tuesday and Wednesday Area 1 truck assignments.
+Each weekday has an offline map with separate views for shaded and unshaded
+territory, open pen strokes and colour-marked streets. Each legal source page
+and the 15 Tuesday letter copies can be inspected individually. The blue
+reference boundary is the union of that weekday’s City A and B regions in Area 1.
+The two HTML files and their source checks are in
+`outputs/2026-11-30_tuesday_wednesday_shading/`.
+
+Tuesday 1 page 9 and its letter copy show pale yellow territory south of Portage
+Avenue, from Shelley Street to Sharp Boulevard along the Assiniboine River. The
+review map shows this area in green. It contains 1,098 distinct Tuesday source
+addresses. The sheet is marked RL. Operations is reviewing address assignments.
+
+The two Wednesday 2 copies of map 5 outline different pockets. Wednesday 1
+page 4 has open hatching, and Wednesday 1 page 5 has a faint supplemental
+drawing without a legible route extent. The review records truck choices by
+source and marking, pending operations confirmation for the address intake.
+
+## Truck map street detail, November 29, 2026
+
+The downloadable truck map identifies the City neighbourhoods and address
+streets served by the selected truck and load. It uses the assigned property
+coordinates and the frozen City street and neighbourhood references. Selecting
+a street highlights its assigned addresses. Individual pickup details retain
+the separately inferred collection road and access review.
+
+In the saved November 29 garbage plan, G-01 serves 1,431 addresses across
+46 Linden Woods streets. Load 1 serves 27 streets and Load 2 serves 24.
+Five streets have addresses on both loads. The offline map is
+`outputs/2026-11-04_monday_map/Monday_truck_route_maps.html`.
+
+## Monday solver and sequencing, November 26, 2026
+
+Use four local processes by default, capped to leave a logical CPU available.
+Retain several directed orders for each equipment-specific section, and use
+actual connecting road time and receiver visits to select sections to resequence.
+The final fleet search uses one to three threads on a single stream-wide model.
+The matched code comparison used one fleet thread. The workstation now uses
+three. On 5,503 garbage candidates they proved a 17-truck minimum in a
+52.43-second fleet selection. One thread found 17 in 78.67 seconds. Keep the
+12-second section setting and the 120-second fleet budget. Time released by early
+fleet stages can be used to search truck count and paid time within that budget.
+Keep the completed whole-stream assignment when proposed exchanges add no new
+feasible truck day. The separate overtime comparison still runs.
+
+The paired Monday benchmark uses 21,309 assigned addresses, both streams,
+four processes and the 90% operating clocks. The audit and comparison are in
+`outputs/2026-11-26_routing_search/`. The historical 29-truck scenario used a
+different intake and equipment assignment.
+
+With matching first-pass cache conditions, the released application completed
+the four-round Monday calculation in 48m 17s. The previous equipment-aware
+solver took 1h 48m 08s. Both used 17 garbage and 15 recycling trucks. The
+released plan drove 64.95 fewer kilometres and used 40.38 fewer paid truck
+minutes. Every garbage truck met the return window. Every recycling truck
+returned early in both plans. The verified result is
+`outputs/2026-11-26_routing_search/Monday_automatic_refinement_comparison.json`.
+
+## Monday address equipment and route-day planning, November 25, 2026
+
+Operate the same address as ASL or RL for garbage and recycling. The required
+upload field is `PickupType`. The City front-street or back-lane reading is
+separate. ASL can collect from a back lane.
+
+The November 25 instructions supersede the earlier marker readings below. East
+of Cambridge is RL. MR 2 west of Cambridge is ASL. MR 5 is RL throughout.
+MR 6 is RL except for the ASL pocket by Heubach Park, Park Boulevard,
+Cuthbertson, Edgeland and Grant. MR 4 is ASL except between Beaverbrook and
+Lanark. MR 3/17 is ASL except the small Lanark–Renfrew pocket and its shaded
+western section, both RL. MR 15 is ASL except the individual green streets and
+lanes on Monday Legal 2 page 7. The shared Montrose–Waverley block is ASL.
+MR 7 and MR 9–13 are ASL. MR 8 retains its earlier ASL marked-frontage reading.
+
+The coverage workbook and offline map in the existing November 23 delivery
+now carry the per-address decision. The assigned Monday upload contains
+12,471 ASL and 8,838 RL addresses. Another 101 in-target addresses require
+truck review, 62 require boundary review and 35 are outside the target.
+The audit preserves the source screenshot, registered green links, decision
+reasons, before copies and saved-file checks in `audit/2026-11-25_address_truck_types/`.
+
+The operator reports 1,300 addresses passed by ASL and 1,400 by RL in a
+complete 10-hour day, including breaks and receiver visits. This is a
+productivity reference for both streams. Garbage uses two loads and recycling
+one, including final unload. Existing cart and payload limits still govern
+actual loads. Plan and check the return window at 90% set-out for both streams.
+The 100% clock uses the same address sequence and rechecks load capacity.
+Scale stationary pickup time with participation. Retain road travel, approach
+allowances, breaks and facility service, and recalculate actual opening waits.
+The reported operating ranges are 85–90% garbage and 80–85% recycling.
+Crew start is 06:15. The November 30 update sets the yard-return window to 15:00–17:00, with 16:00 onward preferred.
+Existing saved fleet counts describe their historical scenarios.
+
+## Monday legal route coverage and hatching - 2026-11-24
+
+The user confirmed that the diagonal marker areas count in the total Monday
+footprint. The Area 1 comparison uses all 17 pages of Monday Legal 1 and
+the seven alternate scans in Monday Legal 2. The map displays the handwritten
+RL and ASL labels by scan and retains the printed vehicle codes. Both labels
+appear on territories where the copies differ. Truck assignment and pickup
+side still require their own operational evidence.
+
+The legal route polygons cover 32.54 km² of the 68.63 km² Area 1 Monday
+target, leave 36.09 km² outside the polygons, and extend 0.149 km² beyond
+TM Monday within Area 1. The polygons include 9.27 km² of hatched territory.
+Of the 21,410 listed addresses clearly inside Area 1 Monday, 21,406 match a
+route polygon or marked frontage and four remain unmatched. Original sheet 8
+contributes 19.03 km of marked streets and 268 matched frontage addresses.
+
+The paired workbook and HTML are in
+`outputs/2026-11-23_mr_vs_tm_monday_coverage/`. The legal scans, source
+checks and preceding delivery are referenced in its
+`audit/2026-11-24_legal_hatches/` folder.
+
+Under **Monday route sheets**, choose **Monday Legal 1**, **Monday Legal 2**
+or **Both legal sets** to see each page's own number and vehicle label.
+Selecting a page offers its full scan and a registered overlay on the map.
+The printed route index also lists the corresponding pages in both books.
+
+## Monday legal scans restore clipped map edges - 2026-11-24
+
+The user supplied two 8.5 × 14 inch PDFs. Monday Legal 1 contains all
+17 original sheets at essentially the same map scale in a different order.
+Monday Legal 2 contains seven alternate scans across five of those street
+maps. All 17 former sheets were 8.5 × 11 inches. The pink route in the
+user's screenshot is printed map 8, original page 9 and Legal 1 page 11.
+The new scan shows the coloured territory reaching Kenaston Boulevard.
+Legal 1 page 15 also shows the source-address locations at 354 Waverley,
+417 Oxford and 447 Cambridge inside the newly visible shading on printed
+map 4. The November 23 totals below describe the original letter scans.
+Source comparisons are in `outputs/2026-11-24_monday_legal_size_comparison/`.
+
+## Area 1 is the service contract - 2026-11-23
+
+The user confirmed service is limited to Area 1. On City drawing SWS-2025-01
+the contract divider cuts through the southwest Monday region. Drawing
+SWS-2025-02 corroborates the boundary. The northeast Monday territory
+(15.45 km²) and 11.58 km² in the south belong to Area 2. The revised Monday
+comparison uses the estimated 68.63 km² of Monday A + B within Area 1.
+The numbered MR polygons share 23.04 km² with this target, leave 45.59 km²
+uncovered and extend 0.113 km² beyond Monday within Area 1. Sheet 8
+contributes 19.03 km of marked streets and 268 matched frontages.
+
+Of 21,507 original Monday AddressIds, 21,460 are clearly in Area 1, 25 are
+clearly in Area 2 and 22 plot on the Area 1 side within 35 m of the contract
+divider. Among the 21,460, TM places 21,410 clearly inside Monday, 40 on its
+edge and 10 clearly outside. MR covers 18,657 and leaves 2,803 unmatched.
+Among the 21,410 clearly inside Area 1 Monday, 18,621 have MR coverage and
+2,789 are missing. The 25 in Area 2 and the 10 in Area 1 outside Monday
+comprise the 35 clearly outside the target. The boundary review retains 62
+unique IDs across the two boundaries. The intake's operational completeness
+still requires confirmation. These are map comparisons of the original list.
+
+The current workbook and offline map are in
+`outputs/2026-11-23_mr_vs_tm_monday_coverage/`. The prior two-area delivery
+and the traced contract boundary are in its `audit/2026-11-23_area1/` folder.
+
+## Historical two-area Monday Routes coverage against TM - 2026-11-23
+
+The user requested a single footprint for all 17 Monday Routes sheets. This
+coverage view counts the 3/17 territory once and includes sheets 14 and 16
+and the overlapping portions of sheets 2 and 15. Truck-type uncertainty
+can remain open while an address is geographically covered. Confirmed
+crossed exclusions and visible scan limits still apply.
+
+Across both Monday regions in SWS-2025-01, TM covers 95.66 km². About
+23.06 km² appears in both polygon maps, 72.60 km² lies only in TM and
+0.115 km² lies only in MR. The southwest accounts for 57.15 km² of the
+shortfall and the northeast for 15.45 km². Sheet 8 adds 19.03 km of marked
+streets and 267 matches among addresses clearly inside TM. No street width
+was assigned. All 4.01 km of marked street plotted outside TM are within the
+35 m boundary band.
+
+Of 21,438 listed addresses clearly inside TM Monday, 18,624 are covered and
+2,814 are missing. The missing list contains 1,508 addresses in crossed
+areas and 1,306 beyond visible coverage. Zero Monday-list addresses plotted
+clearly outside TM are covered by MR. In the 35 m band, 55 are covered and
+four are missing. Ten source addresses fall outside both maps. The coverage
+map, missing-address workbook and audit are in
+`outputs/2026-11-23_mr_vs_tm_monday_coverage/`.
+
+The user requested three pairwise comparisons and a map showing all three
+sources together. The map shows MR PDF page numbers and boundaries, the TM
+Monday outline and all 21,507 Monday addresses. Its sheet index also records
+the printed route number where legible. MR covers 18,679 source addresses
+and leaves 2,828 outside. On TM, 21,497 plot on the Monday side including
+the 59 in the boundary band. The workbook contains each source AddressId
+and the per-sheet readings.
+
+## Monday collection-day and pickup map comparison - revised 2026-11-23
+
+The user supplied the City collection-day drawing SWS-2025-01 (TM), the
+City pickup-location drawing SWS-2025-02 (PL), and 17 annotated Monday
+Routes sheets (MR). This reference comparison uses all Monday A and Monday B
+regions on TM and the original 21,507 Monday AddressIds. Ten addresses plot
+in other weekday regions. Fifty-nine additional points on the Monday side
+lie within 35 m of the printed edge. The operating list retains every row.
+
+The user confirmed the black-marked pocket north of Grant on MR sheet 6
+as RL and the remainder of the shaded route as ASL. The same black marker
+identifies the RL pockets on sheets 1, 2 and 5. On ASL sheets, including
+sheet 4, crossed patches are excluded from that sheet. Sheet 8 identifies
+eight marked street segments. The shared sheet 3/17 territory is counted
+once as pending. The user also left the yellow territories on sheets 14
+and 16 pending confirmation.
+
+MR supplies the truck type and PL supplies the pickup side. An ASL route
+can serve either side. Among the 21,438 addresses clearly inside TM Monday,
+ASL accounts for 6,708 PL front, 7,687 back and 204 unclear readings.
+RL accounts for 346 front, 484 back and 21 unclear. These counts include
+469 ASL and 25 RL addresses near an MR edge. A further 42 addresses have
+competing positive readings on sheets 2 and 15. The map and Excel file
+identify both sources at each of those addresses.
+
+The workbook and offline map are in
+`outputs/2026-11-20_monday_pickup_comparison/`. The November 20 files
+and November 23 source, geometry and saved-file checks are in the existing
+audit folder under `2026-11-23_marker_correction/`. The revised comparison
+supersedes the earlier truck-to-side correspondence used for map review.
+
 ## 2026-11-18 - General boundary completion and tiny enclosed sites
 
 Engine 4.8 evaluates a bounded continuation from an actual mapped road junction
@@ -1106,3 +1736,36 @@ Miller maps or a predetermined number of trucks/routes to complete the model.
 The new `knowledge/projects/winnipeg-residential.md`, START_HERE index, roadmap,
 and mistake log record this separate intake and its counting/assumption risks.
 The parent Routing README and projects.json identify the new sibling project.
+
+## Staff website hosting requested - 2026-11-25
+
+Status: user-confirmed hosting goal; deployment not performed. The route planner
+must be an always-on website for staff. The destination is a Windows Server 2025
+VM; the user reports WSL is absent and now permits a planned Windows reboot.
+Nested virtualization and the hypervisor remain unverified. Docker is used for
+OSRM, while Python/OR-Tools run on Windows; Microsoft SQL Server is not a current
+dependency. The current web server is localhost-only with shared state and no
+staff authentication. See [server deployment](server-deployment.md) for the
+inspected constraints, proposed Linux VM/WSL2 options and pending work. The
+Linux VM recommendation is not an approved infrastructure change. Preserve
+private geography, caches and accepted outputs; no routing solve was started.
+
+## VMware platform clarification - 2026-11-25
+
+The user reports "VMware 7.1"; exact VMware product/build and host-console
+access remain unknown. Nested virtualization is not yet established, and no
+WSL/Docker/VM setting was installed or changed. A new SQL result is for
+CGYSQL01\TRUX (2019 Standard/Windows Server 2016), not post-upgrade evidence for
+WEB01\SQLEXPRESS. See the residential project's `docs/server-deployment.md` for
+these reported facts and the conditional vSphere CPU-setting check. The staff
+hosting goal remains requested, with infrastructure selection still pending.
+
+## SQL engine verification corrected - 2026-11-25
+
+The user's follow-up query now identifies the intended
+`CWS-YYC-WEB01\SQLEXPRESS`, SQL Server 2025 Express `17.0.1000.7` RTM on
+Windows Server 2025. This supersedes the earlier pending engine-version
+verification: the upgraded engine is installed and running. The user reports
+no Windows reboot or reboot prompt; Setup completion/restart-note review and
+current SQL servicing remain separate. This does not change the route planner's
+current dependencies or verify WSL2, nested virtualization or Docker startup.

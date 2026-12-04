@@ -97,5 +97,8 @@
   alternatives and connected reciprocal exchanges, then recalculate complete
   load/clock costs and solve fleet-wide. Similar counts are not adjacency proof.
 - Treat the confirmed recycling tolerance as bounded: normal 1,350, 2% allowance,
-  absolute 1,377. Garbage remains 650. Score the 60% dump-fill target on final
+  absolute 1,377. Garbage ASL permits 650 pickups per load. The saved November
+  30 RL garbage profile permits 710 per load and prefers 1,350–1,450 addresses
+  passed per day, with 1,450 a hard maximum. The supervisor comparison tests
+  a separate 1,500 daily maximum. Score the 60% dump-fill target on final
   as well as intermediate loads; required final unloading is never omitted.

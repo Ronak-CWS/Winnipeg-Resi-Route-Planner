@@ -1,5 +1,78 @@
 # Inputs for Winnipeg daily fleet sizing
 
+The five-day coverage review lists 682 original addresses outside the
+current operating uploads. Dispatch has resolved 23 cross-weekday cases
+through City, sheet and equipment agreement. The exceptions CSV retains
+the other equipment questions, boundary cases and exclusions by source ID.
+
+The Friday address register contains 23 dispatch questions. Filter
+**Addresses → Decision → Review** for the 21 properties that still need a
+route sheet and the two that need a pickup location. For 271 Albany Street,
+verify access at the Bruce end of the Albany–Truro lane. For 1401 Wolever
+Avenue, identify where the property sets out its bins.
+
+Enter daily addresses and pickups per load by stream and truck type in
+**Truck routes → Operating parameters**. RL garbage now has a preferred
+minimum of 1,350, a maximum of 1,450 addresses per day and a 710-pickup load.
+Organics remains deferred. To run it later, supply the daily and per-load
+limits for the equipment in the selected address list, stopped seconds per
+pickup, planned loads, and receiver location, hours and onsite time.
+Garbage payload in tonnes requires kg per pickup to convert it into a count.
+
+The Monday supervisor comparison covers garbage only. Its six RL trucks need
+up to 1,484 addresses in the tested territories. Confirm the allowable daily
+maximum before adopting that assignment. To check the early ASL forecasts,
+compare a real Monday ASL truck's addresses passed, lifts, last pickup, both
+landfill arrivals/departures and yard return with its modeled day. All crews
+start at 06:15. Operations can now mark equipment on each source page in the
+Thursday and Friday review maps and export the decisions.
+
+## Wednesday equipment review, December 1, 2026
+
+The supplemental frontages are confirmed. On Wednesday, 187 addresses
+still need a service sheet, two need access confirmation, and 110 need a
+weekday boundary decision. The assigned upload is available in the
+weekday selector. At a shared map edge the register identifies the operating
+sheet separately from any printed territory covering the same property.
+Operations confirmed both banks of the third marked alley on map 8. The
+register identifies the homes facing the shared Mandalay–Nihal driveway.
+
+For Monday recycling, compare observed yard departure, collection time,
+receiver visit and yard return with the November 30 forecasts. The current
+one-load 90% scenario returned 16 of 17 recycling trucks before 15:00. The
+reported addresses per 10-hour day provide a productivity benchmark. Direct
+recycling pickup-and-drive timing would support calibration.
+
+## Tuesday equipment review, November 30, 2026
+
+The Tuesday register records the supplied section rules and each address
+decision. The Tuesday upload contains the service rows assigned ASL or RL.
+Check the review register for exclusion extents, shared site access and
+properties at an uncertain City boundary. Both sides of an explicitly marked
+rear alley use that run when their parcels adjoin it.
+
+## November 25, 2026 equipment and participation
+
+Every new address upload requires `PickupType` equal to ASL or RL, including
+when planning only one material stream. Use the same equipment for that
+address in both streams. The Monday coverage workbook lists individual truck
+and boundary decisions still needed. Other weekdays require their own typed
+intake. Confirm actual lane access where only a curb approach is modeled.
+
+The confirmed 10-hour productivity references are addresses passed, 1,300 ASL
+and 1,400 RL. Budget two garbage loads and one recycling load. Plan at 90%
+set-out, compare against 100%, and keep the 15:00–17:00 yard-return window
+with 16:00 onward preferred. These directions supersede older
+truck-by-stream and load-reference descriptions below.
+
+## Contract coverage confirmed - 2026-11-23
+
+The user confirmed that Area 1 is the service contract. The City's
+SWS-2025-01 contract divider governs the Monday comparison. The address
+workbook's completeness, the route-to-truck assignments on ambiguous MR
+sheets and the location of pickups near the printed boundaries remain
+separate operational questions.
+
 ## Wednesday park corridor and publication repair - 2026-11-16
 
 Engine 4.6 result
