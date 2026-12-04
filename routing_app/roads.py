@@ -42,6 +42,21 @@ def angle(a, b):
     return abs((a-b+180) % 360-180)
 
 
+def collection_directions(tags):
+    """Legal pickup directions along the stored geometry of a vehicle-accessible road."""
+    oneway = tags.get('oneway', 'yes' if tags.get('junction') == 'roundabout' else 'no')
+    forward = oneway != '-1'
+    backward = oneway not in {'yes', '1', 'true'}
+    permitted = []
+    for direction, suffix, open_way in ((1, 'forward', forward), (-1, 'backward', backward)):
+        restriction = next((tags[f'{vehicle}:{suffix}'] for vehicle in
+                            ('hgv', 'motor_vehicle', 'vehicle', 'access')
+                            if f'{vehicle}:{suffix}' in tags), None)
+        if open_way and restriction not in {'no', 'private', 'emergency', 'agricultural', 'forestry'}:
+            permitted.append(direction)
+    return tuple(permitted)
+
+
 class SiteAccess:
     """Find nearby internal roads reached from an address's named street.
 
@@ -170,18 +185,32 @@ def make_groups(partition, road_inventory):
     unavailable=[r for r in road_inventory['roads'] if r['tags'].get('construction') not in {None,'no'}]
     unavailable_lines=[LineString([FORWARD.transform(x,y) for x,y in r['coords']]) for r in unavailable]
     unavailable_tree=STRtree(unavailable_lines)
-    roads = [r for r in road_inventory["roads"] if r["tags"].get("service") != "alley"
-             and r['tags'].get('service') != 'drive-through'
+    allowed_roads = [r for r in road_inventory["roads"] if r['tags'].get('service') != 'drive-through'
              and r["tags"].get("highway") not in {"motorway", "motorway_link", "trunk_link"}
              and r['tags'].get('construction') in {None,'no'}
              and r['tags'].get('access') not in {'private','agricultural','forestry','emergency','no'}
              and r['tags'].get('motor_vehicle') not in {'private','agricultural','forestry','emergency','no'}]
+    directions = {r['id']: collection_directions(r['tags']) for r in allowed_roads}
+    allowed_roads = [r for r in allowed_roads if directions[r['id']]]
+    roads = [r for r in allowed_roads if r['tags'].get('service') != 'alley']
+    ordinary_count = len(roads)
+    confirmed_alleys = {normalized(p['pickup_street']) for p in partition['points']
+                        if p.get('pickup_street') and p.get('access') == 'alley'}
+    confirmed_ids = {p['pickup_road_id'] for p in partition['points'] if p.get('pickup_road_id') and p.get('access')=='alley'}
+    if confirmed_alleys or confirmed_ids:
+        roads.extend(r for r in allowed_roads if r['tags'].get('service') == 'alley'
+                     and (r['id'] in confirmed_ids or (r['name'] and normalized(r['name']) in confirmed_alleys)))
     lines = [LineString([FORWARD.transform(x,y) for x,y in r["coords"]]) for r in roads]
-    tree = STRtree(lines)
+    tree = STRtree(lines[:ordinary_count])
     names = defaultdict(list)
+    confirmed_names = defaultdict(list)
+    indices_by_id = {r['id']:i for i,r in enumerate(roads)}
     for i, r in enumerate(roads):
         if r["name"]:
-            names[normalized(r["name"])].append(i)
+            name = normalized(r["name"])
+            confirmed_names[name].append(i)
+            if i < ordinary_count:
+                names[name].append(i)
     access = SiteAccess(roads, lines, names)
     grouped, reviews, anchors = defaultdict(list), [], {}
     def local_tangent(line,loc):
@@ -211,14 +240,36 @@ def make_groups(partition, road_inventory):
             if close_names:
                 named = close_names
         def match_cost(j):
-            ln=lines[j]; tags=roads[j]['tags']; t,q,a,b=local_tangent(ln,loc)
+            ln=lines[j]; t,q,a,b=local_tangent(ln,loc)
             side=(b.x-a.x)*(loc.y-q.y)-(b.y-a.y)*(loc.x-q.x)
-            allowed=-1 if tags.get('oneway')=='-1' else 1 if tags.get('oneway') in {'yes','1','true'} or tags.get('junction')=='roundabout' else 0
-            return (ln.distance(loc)+(40 if allowed and allowed != (1 if side<0 else -1) else 0),roads[j]['id'])
-        i = min(named or near or [int(tree.nearest(loc))], key=match_cost)
-        named_setback = lines[i].distance(loc) if named else None
-        method, connection = 'named_street' if named else 'nearest_mapped_road', None
-        candidates = access.candidates(loc, named, near, supported_site)
+            required = 1 if side < 0 else -1
+            return (ln.distance(loc)+(0 if required in directions[roads[j]['id']] else 40),roads[j]['id'])
+        requested = p.get('pickup_street')
+        requested_id = p.get('pickup_road_id')
+        connection = None
+        if requested or requested_id:
+            lookup = confirmed_names if p.get('access') == 'alley' else names
+            available = ([indices_by_id[requested_id]] if requested_id in indices_by_id else []) if requested_id else lookup.get(normalized(requested), [])
+            options = [j for j in available if lines[j].distance(loc) <= 80
+                       and (p.get('access')=='alley' or roads[j]['tags'].get('service')!='alley')
+                       and (not requested or normalized(roads[j]['name'])==normalized(requested))
+                       and all(roads[j]['tags'].get(tag) not in {'private','no','agricultural','forestry','emergency'}
+                               for tag in ('vehicle','hgv'))]
+            if not options:
+                if requested_id:
+                    raise ValueError(f"Address {p['id']} has no accessible matching PickupRoadId {requested_id!r} within 80 m.")
+                raise ValueError(f"Address {p['id']} has no accessible mapped segment of PickupStreet {requested!r} within 80 m.")
+            i = min(options, key=match_cost)
+            named_setback = min((lines[j].distance(loc) for j in named), default=None)
+            method = 'confirmed_pickup_road' if requested_id else 'confirmed_pickup_street'
+            candidates = []
+        else:
+            if not ordinary_count:
+                raise ValueError(f"No accessible mapped pickup road for address {p['id']}.")
+            i = min(named or near or [int(tree.nearest(loc))], key=match_cost)
+            named_setback = lines[i].distance(loc) if named else None
+            method = 'named_street' if named else 'nearest_mapped_road'
+            candidates = access.candidates(loc, named, near, supported_site)
         if candidates:
             # Network distance favours the site's own entrance over an equally
             # close road in a neighbouring complex reached by a long detour.
@@ -231,21 +282,20 @@ def make_groups(partition, road_inventory):
         dx,dy = b.x-a.x,b.y-a.y
         side = dx*(loc.y-q.y)-dy*(loc.x-q.x)
         direction = 1 if side < 0 else -1
-        oneway = road["tags"].get("oneway")
-        allowed = -1 if oneway == "-1" else 1 if oneway in {"yes","1","true"} or road["tags"].get("junction") == "roundabout" else 0
+        permitted = directions[road['id']]
         issues = []
         if any(normalized(unavailable[int(j)]['name'])==street and unavailable_lines[int(j)].distance(loc)<line.distance(loc)
                for j in unavailable_tree.query(loc.buffer(250))):
             issues.append('construction_tagged_street_access_proxy')
-        if not named:
+        if not named and not (requested or requested_id):
             issues.append("street_name_unmatched")
         if line.distance(loc) > 80:
             issues.append("property_setback_over_80m")
         if abs(side)/max(math.hypot(dx,dy),.001) < 1.5:
             issues.append("ambiguous_property_side")
-        if allowed and allowed != direction:
+        if direction not in permitted:
             # Explicit unresolved access: use legal road direction, do not claim right-side proof.
-            direction = allowed
+            direction = permitted[0]
             issues.append("oneway_opposite_curb_requires_review")
         if not p.get("trusted", True):
             issues.append("estimated_property_location")
@@ -255,11 +305,11 @@ def make_groups(partition, road_inventory):
         coords = list(REVERSE.transform(q.x, q.y))
         anchor = {"id": p["id"], "section": p["section"], "address": p["address"],
                   "original": [p["lon"],p["lat"]], "coordinate": coords,
-                  "bearing": round(heading), "road_id": road["id"], "road_name": road["name"],
+                  "bearing": round(heading), "road_id": road["id"], "road_name": road["name"] or ('Back lane' if road['tags'].get('service')=='alley' else ''),
                   "position_m": pos, "direction": direction, "setback_m": round(line.distance(loc),2),
                   "match_method": method, "postal_street_setback_m": round(named_setback,2) if named_setback is not None else None,
                   "access_connection_m": round(connection,2) if connection is not None else None,
-                  "snap_radius_m": 8 if method == 'connected_site_access' else 35,
+                  "snap_radius_m": 8 if method in ('connected_site_access', 'confirmed_pickup_street', 'confirmed_pickup_road') else 35,
                   "review": issues, "inferred": True}
         return anchor
     def unit_site(address):
@@ -281,6 +331,10 @@ def make_groups(partition, road_inventory):
         a = anchors[p['id']]
         if len(support.get(unit_site(p['address']), ())) >= 2 and a['match_method'] != 'connected_site_access':
             a = anchors[p['id']] = locate(p, supported_site=True)
+        a['pickup_type']=p.get('pickup_type')
+        a['source_access']=p.get('access','unknown')
+        if a['source_access']=='alley' and a['match_method'] not in ('confirmed_pickup_street','confirmed_pickup_road'):
+            a['review']=list(dict.fromkeys([*a['review'],'back_lane_pickup_requires_access_verification']))
         grouped[(p['section'],a['road_id'],a['direction'])].append(a)
         if a['review']:
             reviews.append({'id':p['id'], 'section':p['section'], 'issues':a['review']})

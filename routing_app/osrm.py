@@ -36,9 +36,13 @@ def encode_polyline6(points):
 
 class OSRM:
     def __init__(self, cache, fingerprint, progress=lambda *a:None, table_locations=800):
+        self.cache = cache
         self.base = "http://127.0.0.1:5001"
         self.session = requests.Session()
         self.session.trust_env = False
+        # Local OSRM advertises a five-second idle connection timeout. CPU
+        # searches can leave sockets idle much longer between directed queries.
+        self.session.headers['Connection'] = 'close'
         self.db = sqlite3.connect(cache / "routing-osrm.sqlite")
         self.db.execute("CREATE TABLE IF NOT EXISTS responses (key TEXT PRIMARY KEY, body BLOB NOT NULL)")
         self.fingerprint = fingerprint

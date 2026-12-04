@@ -8,21 +8,110 @@ from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from ortools.sat.python import cp_model
 
 from .settings import clock_seconds,stream_settings,load_limits
+from .equipment import RATE, daily_capacity
+
+EXACT_SECTION_PASSES = 8
+
+
+def workload_penalty(addresses, target, kind):
+    """Address counts are the entire assigned route, including homes without carts."""
+    under=max(0,target-addresses)
+    over=max(0,addresses-target)
+    band=max(1,round(target*(.03 if kind=='ASL' else .02)/10)*10)
+    above_band=max(0,over-band)
+    near_limit=max(0,over-band-20)
+    return math.ceil((4*under**2+over**2+48*above_band**2+80*near_limit**2)/400)
+
+
+def exact_short_orders(matrix, incoming, outgoing, limit):
+    """Best complete order for each reachable entry/exit pair of a small section."""
+    def cents(cost):
+        return min(10**9,round(float(cost)*100)) if math.isfinite(cost) else None
+    n=len(incoming)
+    arcs=[[cents(value) for value in row] for row in matrix]
+    exits=[cents(value) for value in outgoing]
+    complete=[]
+    for start,entry in enumerate(incoming):
+        entry=cents(entry)
+        if entry is None:continue
+        states={(1<<start,start):(entry,(start,))}
+        for _ in range(1,n):
+            following={}
+            for (mask,last),(cost,order) in states.items():
+                for nxt,arc in enumerate(arcs[last]):
+                    if mask & (1<<nxt) or arc is None:continue
+                    key=(mask | (1<<nxt),nxt)
+                    proposal=(cost+arc,order+(nxt,))
+                    if key not in following or proposal<following[key]:
+                        following[key]=proposal
+            states=following
+        for (_,last),(cost,order) in states.items():
+            if exits[last] is not None:complete.append((cost+exits[last],order))
+    if not complete:raise ValueError('No complete directed order can reach its required endpoints.')
+    return [list(order) for _,order in sorted(complete)[:limit]]
 
 
 def solve_section(matrix, incoming, outgoing, seconds):
-    """One complete asymmetric problem over directed street-side runs."""
+    return solve_section_variants(matrix, incoming, outgoing, seconds, limit=1)[0]
+
+
+def register_section_costs(router, manager, matrix, incoming, outgoing):
+    """Use native directed integer lookups within a bounded per-worker footprint."""
     n=len(incoming)
-    if n==1:
-        return [0]
-    manager=pywrapcp.RoutingIndexManager(n+1,1,n)
-    router=pywrapcp.RoutingModel(manager)
+    unreachable=10**9
+    if (n+1)**2 <= 1_000_000:
+        # RegisterTransitMatrix copies a Python sequence into OR-Tools. Bound
+        # the temporary Python integers as well as the native matrix.
+        costs=np.empty((n+1,n+1),dtype=np.float64)
+        costs[:n,:n]=matrix
+        costs[n,:n]=incoming
+        costs[:n,n]=outgoing
+        np.fill_diagonal(costs,0)
+        costs[~np.isfinite(costs)]=unreachable
+        np.multiply(costs,100,out=costs)
+        np.rint(costs,out=costs)
+        np.minimum(costs,unreachable,out=costs)
+        return router.RegisterTransitMatrix(costs.astype(np.int64).tolist())
+
     def cost(i,j):
         a,b=manager.IndexToNode(i),manager.IndexToNode(j)
         value=0 if a==b else incoming[b] if a==n else outgoing[a] if b==n else matrix[a,b]
-        return min(10**9,round(value*100)) if math.isfinite(value) else 10**9
-    callback=router.RegisterTransitCallback(cost)
+        return min(unreachable,round(value*100)) if math.isfinite(value) else unreachable
+    return router.RegisterTransitCallback(cost)
+
+
+def solve_section_variants(matrix, incoming, outgoing, seconds, limit=8):
+    """One complete asymmetric problem over directed street-side runs."""
+    n=len(incoming)
+    if n<=EXACT_SECTION_PASSES:
+        return exact_short_orders(matrix,incoming,outgoing,limit)
+    manager=pywrapcp.RoutingIndexManager(n+1,1,n)
+    router=pywrapcp.RoutingModel(manager)
+    callback=register_section_costs(router,manager,matrix,incoming,outgoing)
     router.SetArcCostEvaluatorOfAllVehicles(callback)
+    found = {}
+    def capture():
+        # Capture accepted solutions during this search, rather than starting
+        # extra searches or shortening the existing per-alternative time limit.
+        first = router.NextVar(router.Start(0)).Value()
+        first_node = manager.IndexToNode(first)
+        value = router.CostVar().Value()
+        if len(found) >= limit * 3 and value >= max(v[0] for v in found.values()):
+            return
+        order = []; index = first
+        while not router.IsEnd(index):
+            order.append(manager.IndexToNode(index))
+            index = router.NextVar(index).Value()
+        if len(order) != n:
+            return
+        pair = (first_node, order[-1])
+        candidate = (value, tuple(order))
+        if pair not in found or candidate < found[pair]:
+            found[pair] = candidate
+        if len(found) > limit * 3:
+            del found[max(found, key=lambda k: found[k])]
+    if limit > 1:
+        router.AddAtSolutionCallback(capture)
     params=pywrapcp.DefaultRoutingSearchParameters()
     params.first_solution_strategy=routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
     params.local_search_metaheuristic=routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
@@ -37,8 +126,148 @@ def solve_section(matrix, incoming, outgoing, seconds):
         index=solution.Value(router.NextVar(index))
     if sorted(order)!=list(range(n)):
         raise ValueError("Section sequencing lost or repeated a street-side run.")
-    return order
+    def reachable(candidate):
+        return (math.isfinite(incoming[candidate[0]]) and math.isfinite(outgoing[candidate[-1]]) and
+                all(math.isfinite(matrix[a,b]) for a,b in zip(candidate,candidate[1:])))
+    if not reachable(order):
+        raise ValueError('A section order uses an unreachable directed road connection.')
+    alternatives = [order]
+    for _, candidate in sorted(found.values()):
+        candidate = list(candidate)
+        if candidate not in alternatives and reachable(candidate):
+            alternatives.append(candidate)
+        if len(alternatives) >= limit:
+            break
+    return alternatives
 
+
+def fixed_load_breaks(counts, count, cap, leg, initial, rest, closes, return_leg, latest):
+    """Find dump positions for three or more planned loads in a fixed pickup order."""
+    n = len(counts) - 1
+    if count == n:
+        return list(range(n + 1))
+    previous_end = np.full(n + 1, np.inf)
+    previous_end[0] = initial
+    previous_cost = np.zeros(n + 1)
+    previous_late = np.zeros(n + 1)
+    parents = []
+    for load_number in range(1, count + 1):
+        end = np.full(n + 1, np.inf)
+        cost = np.zeros(n + 1)
+        late = np.zeros(n + 1)
+        parent = np.full(n + 1, -1, dtype=int)
+        destinations = [n] if load_number == count else range(load_number, n - count + load_number + 1)
+        for b in destinations:
+            first = max(load_number - 1, np.searchsorted(counts, counts[b] - math.floor(cap / RATE)))
+            a = np.arange(first, b)
+            a = a[np.isfinite(previous_end[a])]
+            if not a.size:
+                continue
+            part, penalty = leg(a, np.full_like(a, b), previous_end[a] + (rest if load_number == 2 else 0))
+            ends = part['receiver_departure_seconds']
+            costs = previous_cost[a] + penalty
+            lateness = previous_late[a] + np.maximum(0, ends - closes)
+            violations = lateness + (np.maximum(0, ends + return_leg - latest) if b == n else 0)
+            j = np.lexsort((ends + costs, violations))[0]
+            parent[b], end[b], cost[b], late[b] = a[j], ends[j], costs[j], lateness[j]
+        parents.append(parent)
+        previous_end, previous_cost, previous_late = end, cost, late
+    if not np.isfinite(previous_end[n]):
+        return None
+    breaks = [n]
+    for parent in reversed(parents):
+        breaks.append(int(parent[breaks[-1]]))
+    return list(reversed(breaks))
+
+
+def operating_load_plan(sequence,internal,joins,dispatch,to_rf,from_rf,rf_to_yard,settings,stream):
+    """Cost nonempty loads between mapped sites at planning participation."""
+    cfg=settings[stream];normal,cap=load_limits(settings,stream)
+    n=len(sequence)
+    if not n:return None
+    ids=[g['id'] for g in sequence]
+    counts=np.r_[0,np.cumsum([g['count'] for g in sequence])]
+    daily = daily_capacity(settings, stream, settings['operating_equipment'])
+    addresses_passed = int(counts[-1])
+    if addresses_passed > daily['maximum']:
+        return None
+    roads=np.r_[0,np.cumsum([internal[g] for g in ids])]
+    links=np.r_[0,0,np.cumsum(joins)]
+    minimum=math.ceil(normal*settings['minimum_dump_fill_percent']/100)
+    start=clock_seconds(settings['crew_start'])
+    initial=start+60*(settings['pretrip_minutes']+settings['fueling_minutes'])
+    rest=(settings['break_minutes']+settings['unpaid_lunch_minutes'])*60
+    enter=np.array([dispatch[ids[0]],*[from_rf[g] for g in ids[1:]]])/settings['general_speed_factor']
+    leave=np.array([to_rf[g] for g in ids])/settings['general_speed_factor']
+    opens,closes=[clock_seconds(cfg['receiver'][k]) for k in ('opens','closes')]
+    unload=cfg['receiver']['onsite_minutes']*60
+    required=cfg['planned_loads']
+    # Screening a single road pass can hide several distinct pickup sites.
+    # The coordinator refines this case before it accepts a physical route.
+    load_count = min(required, n)
+    def leg(a,b,depart):
+        addresses=counts[b]-counts[a]
+        lifts=np.ceil(addresses*RATE-1e-9).astype(int)
+        driving=roads[b]-roads[a]+links[b]-links[a+1]
+        dwell=addresses*cfg['pickup_seconds']
+        allowance=np.maximum(0,addresses*60/cfg['active_collection_pickups_per_minute']-driving-dwell) if cfg['use_observed_collection_pace'] else 0
+        collection=driving+allowance+dwell*RATE
+        arrival=depart+enter[a]+collection+leave[b-1]
+        wait=np.maximum(0,opens-arrival);end=arrival+wait+unload
+        preference=np.maximum(0,minimum-lifts)*settings['dump_shortfall_seconds_per_pickup']+np.maximum(0,lifts-normal)*settings['overflow_seconds_per_pickup']
+        return dict(begin=a,end=b,addresses=addresses,pickups=lifts,enter_seconds=enter[a],
+            collection_seconds=collection,dump_drive_seconds=leave[b-1],receiver_arrival_seconds=arrival,
+            wait_seconds=wait,unload_seconds=np.full(len(b),unload),receiver_departure_seconds=end),preference
+    return_leg = rf_to_yard/settings['general_speed_factor']
+    if load_count > 2:
+        breaks = fixed_load_breaks(counts, load_count, cap, leg, initial, rest, closes, return_leg, clock_seconds(settings['latest_return']))
+        if breaks is None:
+            return None
+        boundaries = [np.array([b]) for b in breaks]
+    elif load_count == 2:
+        splits = np.arange(1, n)
+        boundaries = [np.zeros_like(splits), splits, np.full_like(splits, n)]
+    else:
+        boundaries = [np.array([0]), np.array([n])]
+    legs = []
+    pref = 0
+    depart = initial
+    for index, (a, b) in enumerate(zip(boundaries, boundaries[1:])):
+        part, penalty = leg(a, b, depart)
+        legs.append(part)
+        pref = pref + penalty
+        depart = part['receiver_departure_seconds'] + (rest if index == 0 else 0)
+    end = depart + return_leg
+    score=end+pref
+    violation=np.maximum(0,end-clock_seconds(settings['latest_return']))
+    feasible=np.ones(len(end),dtype=bool)
+    for l in legs:
+        violation+=np.maximum(0,l['receiver_departure_seconds']-closes)
+        feasible&=l['pickups']<=cap
+        if settings.get('territory_policy') in ('whole_sections','productive_blocks'):
+            feasible &= l['receiver_departure_seconds'] <= closes
+    eligible=np.flatnonzero(feasible)
+    if not len(eligible):return None
+    # Equal-cost garbage splits can leave very different amounts on the first
+    # truckload. Use the preferred range and target only after the clock and
+    # existing fill/overflow costs. A one-load day has no choice of dump point.
+    first_pickups = legs[0]['pickups'][eligible]
+    below_range = np.maximum(0, min(cfg.get('capacity_low', 0), normal) - first_pickups)
+    target_gap = np.abs(first_pickups - min(cfg.get('capacity', normal), normal))
+    j = int(eligible[np.lexsort((target_gap, below_range, score[eligible], violation[eligible]))[0]])
+    loads=[{k:v[j].item() for k,v in l.items()} for l in legs]
+    finish=float(end[j])
+    elapsed=finish-start+settings['posttrip_minutes']*60
+    paid=max(elapsed-settings['unpaid_lunch_minutes']*60,settings['minimum_paid_hours']*3600)
+    return dict(loads=loads,seconds=elapsed,paid_seconds=paid,capacity=cap,normal_capacity=normal,
+        addresses_passed=addresses_passed,
+        workload_penalty=workload_penalty(addresses_passed,min(daily['maximum'], settings.get('workload_target',{}).get(
+            settings['operating_equipment'],daily['maximum'])),settings['operating_equipment']),
+        daily_minimum_shortfall=max(0,(daily['preferred_min'] or 0)-addresses_passed),load_count_shortfall=required-len(loads),
+        minimum_fill_pickups=minimum,dump_fill_shortfall=sum(max(0,minimum-l['pickups']) for l in loads),
+        underfilled_dump_count=sum(l['pickups']<minimum for l in loads),load_preference_penalty=float(pref[j]),
+        early_seconds=max(0.,clock_seconds(settings['earliest_return'])-finish),late_seconds=max(0.,finish-clock_seconds(settings['latest_return'])),
+        preferred_return_shortfall_seconds=max(0.,clock_seconds(settings['preferred_return'])-finish),overtime_seconds=max(0,paid-settings['preferred_paid_hours']*3600))
 
 def load_plan(sequence, internal, joins, dispatch, to_rf, from_rf, rf_to_yard, settings, stream):
     """DP chooses dump positions between physical pickup sites, never mid-site.
@@ -47,6 +276,8 @@ def load_plan(sequence, internal, joins, dispatch, to_rf, from_rf, rf_to_yard, s
     Paid/elapsed full-day clocks include every departure and final unloaded return.
     """
     settings=stream_settings(settings,stream)
+    if settings.get('operating_equipment'):
+        return operating_load_plan(sequence,internal,joins,dispatch,to_rf,from_rf,rf_to_yard,settings,stream)
     n=len(sequence);cfg=settings[stream];normal,cap=load_limits(settings,stream)
     minimum_fill=math.ceil(normal*settings['minimum_dump_fill_percent']/100)
     if not n or cap<1 or any(g['count']>cap for g in sequence):
@@ -76,8 +307,8 @@ def load_plan(sequence, internal, joins, dispatch, to_rf, from_rf, rf_to_yard, s
         quantity=counts[b]-counts[a]
         # A final unload remains mandatory, but a nearly empty final trip is
         # not free in the objective. Keep every score outside the real clock.
-        fill=np.maximum(0,cfg['capacity_low']-quantity)*settings['load_underfill_seconds_per_pickup'] if b<n else np.zeros(len(a))
-        fill=fill+(np.abs(quantity-cfg['capacity'])*.02 if b<n else 0)
+        fill=np.maximum(0,min(cfg.get('capacity_low',0),normal)-quantity)*settings['load_underfill_seconds_per_pickup'] if b<n else np.zeros(len(a))
+        fill=fill+(np.abs(quantity-min(cfg.get('capacity',normal),normal))*.02 if b<n else 0)
         fill+=np.maximum(0,minimum_fill-quantity)*settings['dump_shortfall_seconds_per_pickup']
         fill+=np.maximum(0,quantity-normal)*settings['overflow_seconds_per_pickup']
         score=after_break+preferences[a]+fill+np.maximum(0,end-closes)*1000
@@ -101,19 +332,20 @@ def load_plan(sequence, internal, joins, dispatch, to_rf, from_rf, rf_to_yard, s
     paid=max(elapsed-settings['unpaid_lunch_minutes']*60,settings['minimum_paid_hours']*3600)
     # The break is inserted after a real dump and before remaining work; replay
     # checks receiver windows with this chronological schedule as well.
+    yard_arrival=clock_seconds(settings['crew_start'])+elapsed-60*settings['posttrip_minutes']
     return {'loads':loads,'seconds':elapsed,'paid_seconds':paid,'capacity':cap,
             'normal_capacity':normal,'minimum_fill_pickups':minimum_fill,
             'dump_fill_shortfall':sum(max(0,minimum_fill-l['pickups']) for l in loads),
             'underfilled_dump_count':sum(l['pickups']<minimum_fill for l in loads),
             'load_preference_penalty':float(preferences[n]),
-            'early_seconds':max(0,clock_seconds(settings['earliest_return'])-clock_seconds(settings['crew_start'])-elapsed),
-            'preferred_return_shortfall_seconds':max(0,clock_seconds(settings.get('preferred_return',settings['earliest_return']))-clock_seconds(settings['crew_start'])-elapsed),
+            'early_seconds':max(0,clock_seconds(settings['earliest_return'])-yard_arrival),
+            'preferred_return_shortfall_seconds':max(0,clock_seconds(settings.get('preferred_return',settings['earliest_return']))-yard_arrival),
             'overtime_seconds':max(0,paid-settings['preferred_paid_hours']*3600),
-            'late_seconds':max(0,clock_seconds(settings['crew_start'])+elapsed-clock_seconds(settings['latest_return']))}
+            'late_seconds':max(0,yard_arrival-clock_seconds(settings['latest_return']))}
 
 
 def connected_sets(ids, adjacency, counts, maximum_count, max_sections=10, layer_limit=1200,
-                   estimate=None, time_limit=None, seeds=(), rank_estimate=None):
+                   estimate=None, time_limit=None, seeds=(), rank_estimate=None, locality_rank=None):
     found={frozenset([s]) for s in ids};frontier=set(found)
     ranking=rank_estimate or estimate
     # Bounded connected territories; no geographic nearest-neighbour fake links.
@@ -131,6 +363,7 @@ def connected_sets(ids, adjacency, counts, maximum_count, max_sections=10, layer
         # are considered. This limits search, never service coverage.
         if len(next_frontier)>layer_limit:
             ranked=sorted(next_frontier,key=lambda g:(
+                locality_rank(g) if locality_rank else (),
                 abs(time_limit-ranking(g)) if ranking else -sum(counts[s] for s in g),tuple(sorted(g))))
             by_member={s:iter([g for g in ranked if s in g]) for s in ids}
             retained=set()
@@ -330,58 +563,282 @@ def pocket_affinity_regret(members,adjacency,counts,costs,threshold=100):
     return round(regret)
 
 
-def fleet_cover(section_ids, candidates, seconds, overtime_first=False, parent_sections=None):
+def return_window_model(section_ids, candidates):
+    """Exact cover using only complete truck days that meet both clock limits."""
     model=cp_model.CpModel()
-    variables=[model.NewBoolVar(f'c{i}') for i in range(len(candidates))]
-    for section in section_ids:
-        model.Add(sum(variables[i] for i,c in enumerate(candidates) if section in c['sections'])==1)
-    # Complete on-time coverage comes first. Within that, minimize vehicles and
-    # total paid worker time. Avoiding one overtime minute cannot buy a truck.
-    late=sum(math.ceil(c['plan']['late_seconds'])*v for c,v in zip(candidates,variables))
-    early=sum(math.ceil(c['plan'].get('early_seconds',0))*v for c,v in zip(candidates,variables))
-    preferred=sum(math.ceil(c['plan'].get('preferred_return_shortfall_seconds',0))*v for c,v in zip(candidates,variables))
-    overtime=sum(round(c['plan']['overtime_seconds'])*v for c,v in zip(candidates,variables))
-    trucks=sum(variables)
-    total=sum(round(c['plan'].get('paid_seconds',c['plan']['seconds']))*v for c,v in zip(candidates,variables))
-    shortfall=sum(c['plan'].get('dump_fill_shortfall',0)*v for c,v in zip(candidates,variables))
-    pocket_regret=sum(c.get('pocket_affinity_regret',0)*v for c,v in zip(candidates,variables))
-    weak_seams=sum(c.get('weak_boundary_separation_cost',0)*v for c,v in zip(candidates,variables))
+    on_time={}
+    covering={s:[] for s in section_ids}
+    for i,c in enumerate(candidates):
+        if c['plan']['late_seconds'] or c['plan'].get('early_seconds',0):
+            continue
+        membership=frozenset(c['sections'])
+        if membership in on_time:
+            continue
+        var=model.NewBoolVar(f'on_time_{i}')
+        on_time[membership]=(i,var)
+        for section in membership:
+            covering[section].append(var)
+    for choices in covering.values():
+        model.AddExactlyOne(choices)
+    return model,on_time
+
+
+def fleet_costs(candidate, parents):
+    plan = candidate['plan']
+    early_minutes=math.ceil(plan.get('early_seconds',0)/60)
+    spread=math.sqrt(candidate.get('added_collection_spread',0)/max(1,plan.get('addresses_passed',1)))
+    productive_cost=(plan.get('workload_penalty',0)+early_minutes+round(early_minutes**2/60)
+                     +30*candidate.get('community_count',0)+round(candidate.get('collection_gap_m',0)/15+spread*10))
+    pockets=len(candidate.get('weakly_attached_areas', ()))
+    # This is a preference between feasible truck days. Gross workload keeps
+    # its steep penalty, and the fleet-size objective remains ahead of both.
+    productive_cost+=120*pockets+candidate.get('street_handoff_cost',0)
+    return {
+        'required_loads': plan.get('load_count_shortfall', 0),
+        'fragmentation': len({parents[s] for s in candidate['sections']}),
+        'community_owners': candidate.get('community_count', 0),
+        'collection_gaps': candidate.get('collection_gap_m', 0),
+        'trucks': 1,
+        'collection_spread': candidate.get('added_collection_spread', 0),
+        'late': math.ceil(plan['late_seconds']),
+        'overtime': round(plan['overtime_seconds']),
+        'dump_fill': plan.get('dump_fill_shortfall', 0),
+        'pocket_access': candidate.get('pocket_affinity_regret', 0),
+        'weak_seams': candidate.get('weak_boundary_separation_cost', 0),
+        'daily_preferred_minimum': plan.get('daily_minimum_shortfall', 0),
+        'paid_time': round(plan.get('paid_seconds', plan['seconds'])),
+        'early': math.ceil(plan.get('early_seconds', 0)),
+        'preferred_return': math.ceil(plan.get('preferred_return_shortfall_seconds', 0)),
+        'productive_cost':productive_cost,
+        'weakly_attached_areas':pockets,
+        'workload': plan.get('workload_penalty',0),
+    }
+
+
+def community_cover_seed(section_ids, candidates, scores):
+    """Merge neighbouring groups only when the measured full-day plans improve the cover."""
+    singles = {c['sections'][0]: i for i, c in enumerate(candidates) if len(c['sections']) == 1}
+    if set(singles) != set(section_ids):
+        return None
+    ranked = []
+    zero = (0,) * len(scores[0])
+    for i, candidate in enumerate(candidates):
+        members = candidate['sections']
+        if len(members) < 2:
+            continue
+        separate = zip(*(scores[singles[s]] for s in members))
+        saving = tuple(sum(column) - cost for column, cost in zip(separate, scores[i]))
+        if saving > zero:
+            ranked.append((saving, i))
+    used = set()
+    selected = []
+    for _, i in sorted(ranked, key=lambda v: v[0], reverse=True):
+        members = candidates[i]['sections']
+        if used.isdisjoint(members):
+            used.update(members)
+            selected.append(i)
+    selected.extend(singles[s] for s in section_ids if s not in used)
+    return sorted(selected)
+
+
+PRODUCTIVE_OBJECTIVES=('required_loads','late','trucks','productive_cost','dump_fill','fragmentation',
+                       'pocket_access','weak_seams','paid_time')
+
+
+def measured_cover_hint(candidates,scores,incumbent,portfolios,section_ids):
+    """Replace part of an exact-cover hint only with a better measured exact cover."""
+    by_group={frozenset(c['sections']):i for i,c in enumerate(candidates)}
+    required=set(section_ids)
+    chosen=set(incumbent or [])
+    for groups in portfolios:
+        groups=[frozenset(g) for g in groups]
+        if not groups or not all(g in by_group for g in groups):continue
+        covered=set.union(set(),*groups)
+        if sum(map(len,groups))!=len(covered):continue
+        if not chosen and covered==required:
+            chosen={by_group[g] for g in groups}
+            continue
+        prior={i for i in chosen if covered.intersection(candidates[i]['sections'])}
+        if not prior or {s for i in prior for s in candidates[i]['sections']}!=covered:continue
+        proposed={by_group[g] for g in groups}
+        previous=tuple(map(sum,zip(*(scores[i] for i in prior))))
+        current=tuple(map(sum,zip(*(scores[i] for i in proposed))))
+        if current<previous:chosen=(chosen-prior)|proposed
+    return sorted(chosen) if chosen else None
+
+
+def improve_measured_pairs(candidates, scores, chosen):
+    """Resolve avoidable pockets even if CP-SAT times out at a fleet-count tie."""
+    groups = [frozenset(c['sections']) for c in candidates]
+    lookup = {group:i for i,group in enumerate(groups)}
+    containing = defaultdict(list)
+    for i, group in enumerate(groups):
+        for area in group:
+            containing[area].append(i)
+    chosen = set(chosen)
+    while True:
+        best = None
+        for i,j in itertools.combinations(sorted(chosen),2):
+            if not (candidates[i].get('weakly_attached_areas') or candidates[j].get('weakly_attached_areas')):
+                continue
+            if candidates[i].get('pickup_type') != candidates[j].get('pickup_type'):
+                continue
+            union = groups[i] | groups[j]
+            anchor = min(union, key=lambda s:(len(containing[s]),s))
+            for a in containing[anchor]:
+                if a in (i,j) or not groups[a] < union:
+                    continue
+                b = lookup.get(union-groups[a])
+                if b is None:
+                    continue
+                change = tuple(x+y-u-v for x,y,u,v in zip(scores[a],scores[b],scores[i],scores[j]))
+                if change >= (0,)*len(change):
+                    continue
+                trial = (change,i,j,a,b)
+                if best is None or trial < best:
+                    best = trial
+        if best is None:
+            return sorted(chosen)
+        _,i,j,a,b = best
+        chosen.difference_update((i,j))
+        chosen.update((a,b))
+
+
+def fleet_cover(section_ids, candidates, seconds, overtime_first=False, parent_sections=None,
+                search_workers=1, metrics=None, community_first=False, productive=False,cover_seeds=()):
+    from time import perf_counter
+    from .parallel import worker_count
+    requested_workers = search_workers
+    effective_workers = worker_count(search_workers)
+    measurements = metrics if metrics is not None else []
     parents={s:(parent_sections or {}).get(s,s) for s in section_ids}
-    # Each extra truck touching one planning parent is one fragmentation.
-    # Work areas may remain useful load/order units while one driver owns all
-    # siblings. Do not reward a clean geometric split as an end in itself.
-    fragmentation=sum(len({parents.get(s,s) for s in c['sections']})*v for c,v in zip(candidates,variables))-len(set(parents.values()))
-    # First try to satisfy the entire return window. If this tested candidate
-    # pool cannot, preserve economic priorities in an explicit exception plan.
-    # Reducing a partial early-return shortfall must not reward extra driving
-    # or an extra truck just to make the clock later.
-    window=model.NewBoolVar('require_return_window')
-    model.Add(late==0).OnlyEnforceIf(window)
-    model.Add(early==0).OnlyEnforceIf(window)
-    model.AddAssumption(window)
-    solver=cp_model.CpSolver();solver.parameters.num_search_workers=1
-    solver.parameters.random_seed=0;solver.parameters.max_time_in_seconds=max(.05,seconds*.1)
-    probe=solver.Solve(model)
+    model=cp_model.CpModel()
+    # For feasibility, orders serving exactly the same sections are interchangeable
+    # once their complete measured day meets the window. The economic model below
+    # retains individual orders, loads, facilities and costs.
+    solver=cp_model.CpSolver();solver.parameters.num_workers=1
+    solver.parameters.random_seed=0
+    deadline=perf_counter()+seconds
+    def solve(stage, base, limit, problem=model):
+        solver.parameters.max_time_in_seconds=limit
+        started = perf_counter()
+        status = solver.Solve(problem)
+        measurements.append({'stage':stage,'status':solver.StatusName(status),
+            'requested_workers':requested_workers,'effective_workers':solver.parameters.num_workers,
+            'limit_seconds':limit,'base_limit_seconds':base,'reused_seconds':max(0.,limit-base),
+            'wall_seconds':round(perf_counter()-started,6),
+            'objective':solver.ObjectiveValue() if status in (cp_model.OPTIMAL,cp_model.FEASIBLE) else None,
+            'best_bound':solver.BestObjectiveBound()})
+        return status
+    probe_limit=0.
+    probe=None
+    if not community_first and not productive:
+        strict_model,on_time=return_window_model(section_ids,candidates)
+        probe_limit=seconds*.1
+        probe=solve('return_window',probe_limit,probe_limit,strict_model)
+    if probe==cp_model.UNKNOWN:
+        # A timeout is not an infeasibility finding. Spend more of the same
+        # fleet budget on the hard window before computing a diagnostic.
+        retry_limit=min(seconds*.5,max(0.,deadline-perf_counter()))
+        if retry_limit>0:
+            solver.parameters.num_workers=effective_workers
+            probe=solve('return_window_retry',retry_limit,retry_limit,strict_model)
+            probe_limit+=retry_limit
+    unused=max(0.,deadline-perf_counter()-(seconds-probe_limit))
     strict=probe in {cp_model.OPTIMAL,cp_model.FEASIBLE}
-    model.ClearAssumptions()
-    model.Add(window==int(strict))
-    stages=['RETURN_WINDOW_'+solver.StatusName(probe)]
-    chosen=[c for c,v in zip(candidates,variables) if solver.Value(v)] if strict else None
-    if strict:
-        objectives=[overtime,trucks,shortfall,pocket_regret,fragmentation,weak_seams,total,preferred] if overtime_first else [trucks,shortfall,pocket_regret,fragmentation,weak_seams,total,preferred,overtime]
+    solver.parameters.num_workers=effective_workers
+    stages=['PRODUCTIVE_BLOCKS'] if productive else ['WHOLE_SECTIONS'] if community_first else ['RETURN_WINDOW_'+solver.StatusName(probe)]
+    if productive:
+        objectives=list(PRODUCTIVE_OBJECTIVES)
+        if overtime_first:objectives.insert(objectives.index('paid_time'),'overtime')
+    elif community_first:
+        objectives=['fragmentation','community_owners','collection_gaps','trucks','collection_spread','late']
+        if overtime_first:objectives.append('overtime')
+        objectives.extend(['dump_fill','pocket_access','weak_seams'])
     else:
-        objectives=[late,overtime,trucks,shortfall,pocket_regret,fragmentation,weak_seams,total,early,preferred] if overtime_first else [late,trucks,shortfall,pocket_regret,fragmentation,weak_seams,total,early,preferred,overtime]
-    for objective in objectives:
-        # Spend most of the bounded fleet budget on the economically primary
-        # truck count. Overtime and other tie-breakers must not consume it.
-        solver.parameters.max_time_in_seconds=max(.05,seconds*(.45 if objective is trucks else .05))
-        model.Minimize(objective)
-        status=solver.Solve(model)
-        stages.append(solver.StatusName(status))
-        if status not in {cp_model.OPTIMAL,cp_model.FEASIBLE}:break
-        chosen=[c for c,v in zip(candidates,variables) if solver.Value(v)]
-        model.Add(objective==round(solver.ObjectiveValue()))
+        objectives=[] if strict else ['late']
+        if overtime_first:objectives.append('overtime')
+        objectives.extend(['trucks','dump_fill','pocket_access','fragmentation','weak_seams'])
+    if not productive and any(c['plan'].get('daily_minimum_shortfall',0)>0 for c in candidates):
+        objectives.append('daily_preferred_minimum')
+    if not productive:objectives.append('paid_time')
+    if not strict:objectives.append('early')
+    objectives.append('preferred_return')
+    if not overtime_first:objectives.append('overtime')
+    if not productive and any(c['plan'].get('load_count_shortfall',0) for c in candidates):
+        objectives.insert(0,'required_loads')
+    scores=[]
+    for candidate in candidates:
+        costs=fleet_costs(candidate,parents)
+        scores.append(tuple(costs[name] for name in objectives))
+    if community_first or productive:
+        # Equal memberships use exactly the same coverage rows. Only the best
+        # measured order/receiver for the current objective can improve a cover.
+        best_order={}
+        for i,c in enumerate(candidates):
+            sections=frozenset(c['sections'])
+            previous=best_order.get(sections)
+            if previous is None or scores[i]<scores[previous]:
+                best_order[sections]=i
+        kept=sorted(best_order.values())
+        candidates=[candidates[i] for i in kept]
+        scores=[scores[i] for i in kept]
+    variables=[model.NewBoolVar(f'c{i}') for i in range(len(candidates))]
+    covering={s:[] for s in section_ids}
+    for c,var in zip(candidates,variables):
+        for section in c['sections']:covering[section].append(var)
+        if strict and (c['plan']['late_seconds'] or c['plan'].get('early_seconds',0)):
+            model.Add(var==0)
+    for options in covering.values():model.AddExactlyOne(options)
+    def score(indices):
+        return tuple(map(sum,zip(*(scores[i] for i in indices))))
+    def hint(indices):
+        selected=set(indices)
         model.ClearHints()
-        for variable in variables:model.AddHint(variable,solver.Value(variable))
+        for i,var in enumerate(variables):model.AddHint(var,int(i in selected))
+    chosen=None
+    if strict:
+        chosen=sorted(i for i,var in on_time.values() if solver.Value(var))
+    elif community_first or productive:
+        chosen=community_cover_seed(section_ids,candidates,scores)
+        if productive:
+            from .workload import measured_capacity_covers
+            proposals=measured_capacity_covers(candidates,min(seconds*.05,3))
+            chosen=measured_cover_hint(candidates,scores,chosen,[*cover_seeds,*proposals],section_ids)
+    best_score=None if chosen is None else score(chosen)
+    if chosen is not None:hint(chosen)
+    # Reinvest only elapsed time released by earlier stages. Keep each later
+    # stage's share available and one wall-clock deadline for this fleet cover.
+    weights={'trucks':.25,'community_owners':.25} if community_first else {'trucks':.45}
+    shares=[weights.get(name,.05) for name in objectives]
+    scale=min(seconds,(seconds-probe_limit)/sum(shares))
+    bases=[share*scale for share in shares]
+    for i,name in enumerate(objectives):
+        remaining=deadline-perf_counter()
+        if remaining<=0:break
+        base=bases[i]
+        extra=0.
+        if name in ('community_owners','trucks','paid_time'):
+            extra=min(unused,max(0.,remaining-base-sum(bases[i+1:])))
+        limit=min(remaining,base+extra)
+        offset=len(set(parents.values())) if name=='fragmentation' else 0
+        objective=sum(row[i]*v for row,v in zip(scores,variables) if row[i])-offset
+        model.Minimize(objective)
+        status=solve(name,base,limit)
+        unused=max(0.,unused+base-measurements[-1]['wall_seconds'])
+        stages.append(solver.StatusName(status))
+        if status in {cp_model.OPTIMAL,cp_model.FEASIBLE}:
+            trial=[j for j,v in enumerate(variables) if solver.Value(v)]
+            trial_score=score(trial)
+            if best_score is None or trial_score<best_score:
+                chosen,best_score=trial,trial_score
+        elif status!=cp_model.UNKNOWN or chosen is None or not (community_first or productive):
+            break
+        # Keep the best complete cover even when a phase times out or returns
+        # an arbitrary tie. Later objectives can use the remaining time.
+        model.Add(objective<=best_score[i]-offset)
+        hint(chosen)
     if chosen is None:raise ValueError('No complete section assignment found in the fleet search budget.')
-    return chosen,stages
+    if productive:
+        chosen=improve_measured_pairs(candidates,scores,chosen)
+    return [candidates[i] for i in chosen],stages

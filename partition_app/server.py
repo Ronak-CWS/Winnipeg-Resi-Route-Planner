@@ -42,8 +42,21 @@ JOBS = {}
 STATE = {"active": None, "active_kind": None, "current": None, "day": None, "geography": None, "context": None}
 
 
+ASSIGNED_EXAMPLES = {
+    "Monday": ROOT / "outputs/2026-11-23_mr_vs_tm_monday_coverage/Monday_ASL_RL_upload.xlsx",
+    "Tuesday": ROOT / "outputs/2026-11-30_tuesday_wednesday_shading/Tuesday_ASL_RL_upload.xlsx",
+    "Wednesday": ROOT / "outputs/2026-11-30_tuesday_wednesday_shading/Wednesday_ASL_RL_upload.xlsx",
+    "Thursday": ROOT / "outputs/2026-11-30_thursday_friday_shading/Thursday_ASL_RL_upload.xlsx",
+    "Friday": ROOT / "outputs/2026-11-30_thursday_friday_shading/Friday_ASL_RL_upload.xlsx",
+}
+
+
 def example_path(day="MONDAY", extension="csv"):
-    return DELIVERY / f"{day_label(day)}_addresses_lat_long.{extension}"
+    label = day_label(day)
+    assigned = ASSIGNED_EXAMPLES.get(label)
+    if assigned is not None and assigned.is_file():
+        return assigned
+    return DELIVERY / f"{label}_addresses_lat_long.{extension}"
 
 
 def write_atomic(path, content):
@@ -212,8 +225,10 @@ class Handler(BaseHTTPRequestHandler):
                 index = ASSETS / "openfreemap_qa_cache.json"
                 return self.reply({"csrf": CSRF, "pid": os.getpid(), "day": STATE.get("day"), "demo_available": DEMO.exists(),
                                    "demo_days": [day for day in DAYS if example_path(day).exists()],
+                                   "assigned_demo_days": [label.upper() for label, file in ASSIGNED_EXAMPLES.items() if file.is_file()],
                                    "current": STATE["current"], "active": STATE["active"], "active_kind": STATE["active_kind"],
                                    "routing_current": routing_api.current(CACHE, STATE.get("day")),
+                                   "routing_latest": routing_api.latest(CACHE, STATE.get("day")),
                                    "geography_prepared": (GEO_DIR / "manifest.json").exists(),
                                    "basemap_cached_urls": list(json.loads(index.read_text())) if index.exists() else [],
                                    "storage": str(DELIVERY), "version": ENGINE_VERSION})
@@ -221,7 +236,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(context_data())
             if path == '/truck-maps.html':
                 day = query.get("day", [STATE.get("day") or "MONDAY"])[0]
-                return self.reply((DELIVERY/f'{day_label(day)}_truck_route_maps.html').read_bytes(),content_type='text/html; charset=utf-8',offline_document=True)
+                saved = routing_api.latest(CACHE, day)
+                if saved:
+                    content = routing_api.truck_map(routing_api.load(CACHE, saved['key']))
+                else:
+                    content = (DELIVERY/f'{day_label(day)}_truck_route_maps.html').read_bytes()
+                    content = content.replace(b'<header>', b'<header><p role="status"><strong>Archived map. The yard-return window has not been verified.</strong></p>', 1)
+                return self.reply(content,content_type='text/html; charset=utf-8',offline_document=True)
             if path.startswith('/api/routing/'):
                 return routing_api.get(self, sys.modules[__name__], path, query)
             if path in {"/api/monday-workbook", "/api/workbook"}:
@@ -308,7 +329,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(content or b"{}")
             if parsed.path == '/api/routing/settings':
                 cfg = routing_api.settings(payload.get('settings'))
-                routing_api.dump(CACHE / 'routing-settings.json', cfg)
+                with LOCK:
+                    routing_api.dump(CACHE / 'routing-settings.json', cfg)
                 return self.reply({'settings': cfg})
             if parsed.path == '/api/routing/run':
                 return routing_api.start(self, sys.modules[__name__], payload)

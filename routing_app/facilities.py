@@ -5,7 +5,7 @@ import re
 from partition_app.inputs import InputError
 
 GROUPS = (('depots','depot_mode','yard'),('garbage_receivers','garbage_mode','garbage'),
-          ('recycling_receivers','recycling_mode','recycling'))
+          ('recycling_receivers','recycling_mode','recycling'), ('organics_receivers','organics_mode','organics'))
 
 
 def site_record(value):
@@ -15,9 +15,9 @@ def site_record(value):
 def default_options(config):
     output={}
     for group,mode,kind in GROUPS:
-        site=config['yard'] if kind=='yard' else config[kind]['receiver']
+        site=config['yard'] if kind=='yard' else config.get(kind,{}).get('receiver')
         output[mode]='single'
-        output[group]=[{'id':group+'-1','selected':True,**deepcopy(site)}]
+        output[group]=[{'id':group+'-1','selected':True,**deepcopy(site)}] if site else []
     return output
 
 
@@ -33,6 +33,9 @@ def normalize(config):
     for group,mode,kind in GROUPS:
         if result[mode] not in {'single','multiple'}:raise InputError('Choose one or multiple locations.')
         entries=result[group]
+        if kind=='organics' and entries==[]:
+            config[kind]['receiver']=None
+            continue
         if not isinstance(entries,list) or not 1<=len(entries)<=25:
             raise InputError('Each facility group needs 1 to 25 saved locations.')
         ids=set()

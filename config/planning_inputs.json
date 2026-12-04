@@ -8,6 +8,8 @@
     "master_sheet": "Sheet1",
     "subset_sheet": "Monday",
     "id_column": "AddressId",
+    "confirmed_service_contract_area": "Area 1",
+    "contract_area_confirmed_on": "2026-11-23",
     "scope_completeness_confirmed": false,
     "column_e_meaning_confirmed": false
   },
@@ -126,12 +128,14 @@
     "break_minutes_total": 30,
     "unpaid_lunch_minutes": 0,
     "posttrip_minutes": 0,
-    "routing_access_scenario": "all_curbside",
+    "routing_access_scenario": "retain the address pickup side and flag modeled curb access at back-lane stops",
     "right_side_collection_required": true,
-    "equipment_by_stream": {
-      "garbage": "ASL",
-      "recycling": "rear load"
-    },
+    "equipment_source": "Required address PickupType, ASL or RL, for each selected stream",
+    "ten_hour_addresses_passed": {"ASL": 1300, "RL": 1400},
+    "full_day_loads": {"garbage": 2, "recycling": 1},
+    "planning_setout_percent": 90,
+    "comparison_setout_percent": 100,
+    "reported_setout_percent": {"garbage": [85, 90], "recycling": [80, 85]},
     "recycling_receiver_address": "335 Mazenod Rd, Winnipeg, MB R2J 3S8",
     "preferred_zero_overtime_finish": "14:15"
   },
@@ -151,21 +155,23 @@
   },
   "routing_app": {
     "url": "http://127.0.0.1:8765",
-    "version": "winnipeg-routing-1.2",
+    "version": "winnipeg-routing-2.2",
     "defaults": "routing_app/settings.py",
     "docs": "docs/routing-app.md",
     "gate_assignment_outside_scope": true,
     "first_run_total_trucks": 56,
     "feasible_fleet_recommendation": false,
-    "current_tested_trucks": 59,
-    "current_garbage_trucks": 30,
-    "current_recycling_trucks": 29,
-    "latest_return_targets_met": true
+    "historical_utilization_comparison": {"trucks": 59, "garbage": 30, "recycling": 29},
+    "current_tested_trucks": null,
+    "current_garbage_trucks": null,
+    "current_recycling_trucks": null,
+    "latest_return_targets_met": null
   },
   "current_routing_policy": {
     "objective": "minimum_trucks_then_paid_time_within_return_window",
     "earliest_return": "15:00",
-    "latest_return": "16:00",
+    "preferred_return_from": "16:00",
+    "latest_return": "17:00",
     "garbage_load_range": [
       580,
       650
@@ -176,10 +182,21 @@
       1350
     ],
     "recycling_load_target": 1300,
-    "hard_caps": {
-      "garbage": 650,
-      "recycling": 1350
+    "pickups_per_load_maximum": {
+      "garbage": {"ASL": 650, "RL": 710},
+      "recycling": {"ASL": 1377, "RL": 1377},
+      "organics": {"ASL": null, "RL": null}
     },
+    "addresses_passed_per_day_maximum": {
+      "garbage": {"ASL": 1300, "RL": 1450},
+      "recycling": {"ASL": 1300, "RL": 1400},
+      "organics": {"ASL": null, "RL": null}
+    },
+    "garbage_RL_preferred_daily_minimum": 1350,
+    "crew_start_fixed": "06:15",
+    "operating_stopped_seconds_per_pickup": {"garbage": 11.5, "recycling": 11.5},
+    "operating_garbage_active_pickups_per_minute": 4,
+    "supervisor_monday_garbage_comparison": {"ASL": 10, "RL": 6},
     "recycling_pickup_seconds": [
       7,
       10

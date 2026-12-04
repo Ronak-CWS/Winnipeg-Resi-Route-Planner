@@ -24,7 +24,7 @@ from .geography import FORWARD, canonical, divider_line, polygon_parts, unprojec
 from .preferences import address_preferences
 from .balancing import rebalance, linear_separator, hard_separator, footprint_between
 
-ENGINE_VERSION = "winnipeg-geography-4.8"
+ENGINE_VERSION = "winnipeg-geography-4.9"
 COLOURS = ["#2563eb", "#0d9488", "#e08832", "#9b5de5", "#cf4d77", "#568438", "#1484a6", "#a76a40", "#5a65ab", "#ad7d13", "#247b64", "#b55440"]
 
 
@@ -957,7 +957,17 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
                          'section':feature['id'],'message':f"{p['addresses']} addresses retained below 100: {reason}"})
     exported_points = [{"id": row["id"], "address": row["address"], "lat": row["lat"], "lon": row["lon"],
                         "quality": row["quality"], "section": assignment[i], "source_row": row["source_row"],
-                        "trusted": row["trusted"]} for i, row in enumerate(rows)]
+                        "trusted": row["trusted"], "pickup_type":row["pickup_type"], "access":row["access"]} for i, row in enumerate(rows)]
+    pickup_streets = {row["id"]: row["pickup_street"] for row in rows if row.get("pickup_street")}
+    pickup_roads = {row["id"]: row["pickup_road_id"] for row in rows if row.get("pickup_road_id")}
+    pickup_holds = {row["id"]: row["pickup_hold"] for row in rows if row.get("pickup_hold")}
+    for point in exported_points:
+        if point["id"] in pickup_roads:
+            point["pickup_road_id"] = pickup_roads[point["id"]]
+        if point["id"] in pickup_streets:
+            point["pickup_street"] = pickup_streets[point["id"]]
+        if point["id"] in pickup_holds:
+            point["pickup_hold"] = pickup_holds[point["id"]]
     validation = verify(rows, points, assignment, sections, occupied, roots, section_id, buckets, serviced_parcels)
     findings.extend(validation.pop("findings"))
     validation["published_numeric_overlap_removed_m2"] = normalise_published_edges(sections)
@@ -1148,7 +1158,14 @@ def plan(dataset, geography, target=None, progress=lambda *_: None, tolerance=15
         "assignment_columns": assignment_columns(dataset.columns),
         "limitations": "Property coordinates only. No truck, load, duration, pickup-access or legal road-connectivity conclusions."}
     # Deterministic content excludes timestamps. Used by independent process replay.
-    result["partition_hash"] = hashlib.sha256(json.dumps({"areas": result["areas"], "assignments": [(p["id"], p["section"]) for p in exported_points], "ledger": ledger}, sort_keys=True).encode()).hexdigest()
+    content = {"areas": result["areas"], "assignments": [(p["id"],p["section"],p["pickup_type"],p["access"],p["lat"],p["lon"]) for p in exported_points], "ledger": ledger}
+    if pickup_streets:
+        content["pickup_streets"] = pickup_streets
+    if pickup_roads:
+        content["pickup_roads"] = pickup_roads
+    if pickup_holds:
+        content["pickup_holds"] = pickup_holds
+    result["partition_hash"] = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
     progress(96, "Saving one local result package")
     return result
 

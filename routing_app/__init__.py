@@ -1,3 +1,3 @@
 """Day-specific section-first, directed curbside planning routes."""
 
-VERSION = "winnipeg-routing-1.7"
+VERSION = "winnipeg-routing-2.5"

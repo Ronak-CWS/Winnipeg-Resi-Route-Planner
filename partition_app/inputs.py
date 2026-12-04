@@ -25,6 +25,10 @@ ALIASES = {
     "quality": ["coordinatestatus", "coordinatequality", "locationstatus"],
     "site": ["siteid", "mustlinkid", "buildingid"],
     "access": ["collectionaccess", "pickupaccess", "collectionlocationtype"],
+    "pickup_street": ["pickupstreet"],
+    "pickup_road_id": ["pickuproadid"],
+    "pickup_hold": ["pickupholdreason"],
+    "pickup_type": ["pickuptype", "trucktype", "equipmenttype"],
 }
 
 
@@ -76,7 +80,8 @@ class Dataset:
                 "excluded": self.excluded, "columns": self.columns, "mapping": self.mapping,
                 "warnings": self.warnings, "coordinate_status": dict(Counter(row["quality"] for row in self.rows)),
                 "distinct_coordinates": len({(r["lat"], r["lon"]) for r in self.rows}),
-                "preview": [{"id": r["id"], "address": r["address"], "lat": r["lat"], "lon": r["lon"], "quality": r["quality"]} for r in self.rows[:6]]}
+                "pickup_types": dict(Counter(r["pickup_type"] for r in self.rows)),
+                "preview": [{k:r[k] for k in ("id","address","lat","lon","quality","pickup_type")} for r in self.rows[:6]]}
 
 
 def select_sheet(workbook, name, selected_day):
@@ -171,6 +176,8 @@ def parse_upload(content: bytes, name: str, mapping=None, sheet="", confirm_mond
             raise InputError(f"Mapped column {resolved[field]!r} does not exist.")
     if not resolved["latitude"] or not resolved["longitude"]:
         raise InputError("Latitude and Longitude columns are required.", [{"row": "header", "message": "Recognised names: Latitude/Lat and Longitude/Lon/Lng. Rename columns or supply a column mapping."}])
+    if not resolved["pickup_type"]:
+        raise InputError("Add a PickupType column with ASL or RL for every service address.")
     body = matrix[header_index + 1:]
     if len(body) > MAX_ROWS:
         raise InputError("The selected file may contain at most 120,000 address rows.")
@@ -216,6 +223,10 @@ def parse_upload(content: bytes, name: str, mapping=None, sheet="", confirm_mond
                 excluded += 1
                 continue
         identity = get("id") if resolved["id"] else f"ROW-{number:06d}"
+        pickup_type = get("pickup_type").upper()
+        if pickup_type not in {"ASL","RL"}:
+            errors.append({"row":number,"id":identity,"message":f"PickupType {get('pickup_type')!r} must be ASL or RL."})
+            continue
         try:
             lat, lon = float(get("latitude")), float(get("longitude"))
         except (ValueError, TypeError):
@@ -237,7 +248,13 @@ def parse_upload(content: bytes, name: str, mapping=None, sheet="", confirm_mond
         access = "alley" if access_value in {"alley", "backalley", "laneway"} else "curbside" if access_value in {"curbside", "frontstreet", "curb"} else "unknown"
         rows.append({"id": identity, "address": get("address") or identity, "lat": lat, "lon": lon,
                      "quality": quality, "trusted": not estimated, "site": get("site"), "access": access, "source_row": number, "raw": raw,
-                     "day": selected})
+                     "day": selected,"pickup_type":pickup_type})
+        if get("pickup_street"):
+            rows[-1]["pickup_street"] = get("pickup_street")
+        if get("pickup_road_id"):
+            rows[-1]["pickup_road_id"] = get("pickup_road_id")
+        if get("pickup_hold"):
+            rows[-1]["pickup_hold"] = get("pickup_hold")
     if errors:
         raise InputError(f"Fix {len(errors):,} invalid {selected.title()} row(s) before partitioning. No partial input was accepted.", errors[:100])
     if not rows:

@@ -76,10 +76,47 @@ def test_close_normal_frontage_keeps_its_named_street():
     assert anchors['corner']['road_id'].startswith('main-')
 
 
+@pytest.mark.parametrize('road_tags', [{'highway':'residential'}, {'service':'alley'}])
+def test_dispatch_pickup_street_serves_both_banks_without_changing_neighbouring_stops(road_tags):
+    streets = site()
+    streets['roads'].append(road('rear', [(-100, 22), (100, 22)], [9,10], 'Second Street', **road_tags))
+    north, south, neighbour = [point(i, 25, y) for i,y in [('n',26),('s',15),('other',12)]]
+    for home in (north, south):
+        home.update(pickup_street='Second St', access='alley')
+    _, anchors, _ = make_groups({'points':[north,south,neighbour]},streets)
+    assert {anchors[i]['road_id'] for i in ('s','n')} == {'rear'}
+    assert {anchors[i]['direction'] for i in ('s','n')} == {-1,1}
+    assert all(anchors[i]['match_method']=='confirmed_pickup_street' and not anchors[i]['review'] for i in ('s','n'))
+    assert anchors['other']['road_id'].startswith('main-')
+    streets['roads'][-1]['tags']['access']='private'
+    with pytest.raises(ValueError,match='Second St'):
+        make_groups({'points':[north]},streets)
+
+
 def test_two_interior_units_support_same_site_access_for_an_entrance_unit():
     points = [point('one', 15, 100), point('two', 15, 150), point('entrance', 23, 30)]
     _, anchors, _ = make_groups({'points': points}, site())
     assert {a['road_id'] for a in anchors.values()} == {'internal'}
+
+
+def test_confirmed_unnamed_lane_uses_the_exact_segment_for_both_backing_rows():
+    from partition_app.inputs import parse_upload
+    example=b'AddressId,CombinedAddress,Latitude,Longitude,CollectionDay,PickupType,CollectionAccess,PickupRoadId\n1,1 Main St,49.86,-97.2,Tuesday,RL,Alley,rear'
+    assert parse_upload(example,'Tuesday.csv').rows[0]['pickup_road_id']=='rear'
+    streets=site()
+    streets['roads'].append(road('rear',[(-100,22),(100,22)],[9,10],'',service='alley'))
+    a,b,regular=(point(i,25,y) for i,y in [('north',27),('south',17),('regular',13)])
+    for home in (a,b):
+        home.update(pickup_road_id='rear',access='alley')
+    _,anchors,_=make_groups({'points':[a,b,regular]},streets)
+    for ident in ('north','south'):
+        assert anchors[ident]['road_id']=='rear' and anchors[ident]['road_name']=='Back lane'
+        assert anchors[ident]['match_method']=='confirmed_pickup_road' and not anchors[ident]['review']
+    assert anchors['north']['direction']==-anchors['south']['direction']
+    assert anchors['regular']['road_id']!='rear'
+    streets['roads'][-1]['tags']['hgv']='no'
+    with pytest.raises(ValueError,match='PickupRoadId'):
+        make_groups({'points':[a]},streets)
 
 
 def test_colocated_unit_ids_are_not_two_distinct_site_evidence_points():
@@ -103,6 +140,29 @@ def test_oneway_access_never_claims_the_opposite_curb_is_proven():
     assert anchors['west']['road_id'] == 'internal'
     assert anchors['west']['direction'] == 1
     assert 'oneway_opposite_curb_requires_review' in anchors['west']['review']
+
+
+@pytest.mark.parametrize(('restriction', 'legal', 'opposite'), [
+    ({'access:forward': 'no'}, -1, 'east'),
+    ({'vehicle:backward': 'private'}, 1, 'west'),
+    ({'access:forward': 'yes', 'hgv:forward': 'no'}, -1, 'east'),
+    ({'oneway': '-1', 'junction': 'roundabout'}, -1, 'east'),
+])
+def test_directional_access_is_respected_on_both_curbs(restriction, legal, opposite):
+    inventory = site()
+    inventory['roads'][-1]['tags'].update(restriction)
+    homes = [point('east', 15, 150), point('west', -15, 150)]
+    groups, anchors, _ = make_groups({'points': homes}, inventory)
+    assert len(groups) == 1 and groups[0]['direction'] == legal
+    assert all(a['road_id'] == 'internal' for a in anchors.values())
+    assert {i for i,a in anchors.items() if 'oneway_opposite_curb_requires_review' in a['review']} == {opposite}
+
+
+def test_road_with_both_directions_closed_cannot_provide_site_access():
+    inventory = site()
+    inventory['roads'][-1]['tags'].update({'oneway': 'yes', 'motor_vehicle:forward': 'no'})
+    _, anchors, _ = make_groups({'points': [point('house', 15, 150)]}, inventory)
+    assert anchors['house']['road_id'].startswith('main-')
 
 
 def test_whole_parent_exchange_beats_a_slightly_shorter_split_with_same_trucks():

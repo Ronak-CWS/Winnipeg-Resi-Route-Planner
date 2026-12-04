@@ -16,7 +16,11 @@ from partition_app.inputs import InputError, parse_upload
 
 
 def csv_data(body, header="AddressId,Address,Latitude,Longitude,Day,CoordinateStatus,SiteId"):
-    return (header + "\n" + body).encode()
+    if "TruckType" in header or "PickupType" in header:
+        return (header+"\n"+body).encode()
+    n=len(header.split(','))
+    rows=[line+','*max(0,n-len(line.split(',')))+',ASL' for line in body.splitlines()]
+    return (header+',PickupType\n'+'\n'.join(rows)).encode()
 
 
 def test_selected_day_and_distinct_source_ids():
@@ -85,8 +89,8 @@ def test_multiple_day_sheets_are_selected_once_not_concatenated():
     workbook=openpyxl.Workbook();workbook.active.title="Monday"
     workbook.create_sheet("Tuesday");workbook.create_sheet("Notes").append(["Read me"])
     for name in ["Monday","Tuesday"]:
-        workbook[name].append(["AddressId","Address","Latitude","Longitude"])
-        workbook[name].append([1,"SAME ADDRESS",49.85,-97.2])
+        workbook[name].append(["AddressId","Address","Latitude","Longitude","PickupType"])
+        workbook[name].append([1,"SAME ADDRESS",49.85,-97.2,"ASL"])
     buffer=io.BytesIO();workbook.save(buffer);content=buffer.getvalue()
     with pytest.raises(InputError,match="multiple address sheets") as exc:
         parse_upload(content,"addresses.xlsx")
@@ -111,10 +115,10 @@ def test_late_escaped_quotes_and_raw_source_spaces_are_preserved():
     import csv
     stream=io.StringIO(newline="")
     writer=csv.writer(stream)
-    writer.writerow(["AddressId","Latitude","Longitude","Day","Note"])
-    for i in range(400):writer.writerow([str(i),49.85,-97.2,"MONDAY","ordinary note"])
+    writer.writerow(["AddressId","Latitude","Longitude","Day","Note","PickupType"])
+    for i in range(400):writer.writerow([str(i),49.85,-97.2,"MONDAY","ordinary note","RL"])
     note='  User supplied: 49°51\'00.3"N 97°13\'29.8"W  '
-    writer.writerow(["DMS",49.85,-97.2,"MONDAY",note])
+    writer.writerow(["DMS",49.85,-97.2,"MONDAY",note,"RL"])
     data=parse_upload(stream.getvalue().encode(),"quoted.csv")
     assert data.rows[-1]["raw"]["Note"]==note
 
@@ -127,8 +131,8 @@ def test_xlsx_selects_monday_once_and_preserves_physical_source_rows():
     monday=workbook.create_sheet("Monday")
     monday.append(["Monday delivery"])
     for _ in range(6):monday.append([])
-    monday.append(["AddressId","Address","Latitude","Longitude"])
-    monday.append([42,"MONDAY ONLY",49.85,-97.2])
+    monday.append(["AddressId","Address","Latitude","Longitude","PickupType"])
+    monday.append([42,"MONDAY ONLY",49.85,-97.2,"ASL"])
     buffer=io.BytesIO();workbook.save(buffer);original=buffer.getvalue()
     data=parse_upload(original,"intake.xlsx")
     assert data.sheet=="Monday" and len(data.rows)==1 and data.rows[0]["id"]=="42"
@@ -334,8 +338,9 @@ def test_ordinary_speed_40_or_50_and_road_class_are_not_dividers():
 
 def test_confirmed_collection_access_is_separate_from_rear_load():
     header="AddressId,Address,Latitude,Longitude,Day,CollectionAccess,TruckType"
-    data=parse_upload(csv_data('1,A,49.85,-97.2,MONDAY,alley,ASL\n2,B,49.85,-97.2,MONDAY,,rear-load',header),'list.csv')
+    data=parse_upload(csv_data('1,A,49.85,-97.2,MONDAY,alley,ASL\n2,B,49.85,-97.2,MONDAY,,RL',header),'list.csv')
     assert [r['access'] for r in data.rows]==['alley','unknown']
+    assert [r['pickup_type'] for r in data.rows]==['ASL','RL']
 
 
 def test_under_100_city_pockets_merge_across_administrative_line_alone():

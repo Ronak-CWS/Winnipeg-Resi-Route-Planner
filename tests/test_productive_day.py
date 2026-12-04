@@ -7,11 +7,11 @@ from routing_app.saved import retain_section_variants
 
 def test_productive_window_and_legacy_scenarios():
     cfg=settings()
-    assert (cfg['earliest_return'],cfg['preferred_return'],cfg['latest_return'])==('14:30','15:30','16:45')
-    assert clock_seconds(cfg['latest_return'])-clock_seconds(cfg['crew_start'])==10.5*3600
+    assert (cfg['earliest_return'],cfg['preferred_return'],cfg['latest_return'])==('15:00','16:00','17:00')
+    assert clock_seconds(cfg['latest_return'])-clock_seconds(cfg['crew_start'])==10.75*3600
     old=settings({'earliest_return':'15:00','latest_return':'16:00'})
     assert old['preferred_return']=='15:00'
-    with pytest.raises(ValueError):settings({'preferred_return':'17:00'})
+    with pytest.raises(ValueError):settings({'preferred_return':'17:01'})
 
 
 def test_all_section_entries_get_order_candidates():
@@ -48,7 +48,7 @@ def test_preferred_return_is_not_added_to_actual_day():
     cfg['preferred_return']='16:30'
     after=load_plan([{'id':'p','count':100}],{'p':0},[],costs,costs,costs,100,cfg,'recycling')
     assert before['seconds']==after['seconds']==4750
-    assert after['preferred_return_shortfall_seconds']-before['preferred_return_shortfall_seconds']==3600
+    assert after['preferred_return_shortfall_seconds']-before['preferred_return_shortfall_seconds']==1800
 
 
 def test_small_pocket_prefers_nearest_real_road_neighbour_without_changing_clock():
